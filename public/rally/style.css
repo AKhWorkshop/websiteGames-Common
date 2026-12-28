@@ -135,7 +135,7 @@ header{top:max(4.2%,calc(env(safe-area-inset-top,0px) + 42px))}
 .menuOn header,.menuOn #playbar,.menuOn #notice,.menuOn #serveHelp,.menuOn #powers{visibility:hidden}
 #menu{position:absolute;inset:0;z-index:4;overflow:auto;background:rgb(20 20 20/.62);padding:calc(env(safe-area-inset-top,0px) + 48px) 16px 24px;display:flex;touch-action:pan-y;font:700 15px/1.6 Tajawal,sans-serif}
 .sheet{margin:auto;width:min(420px,100%);text-align:center;display:flex;flex-direction:column;gap:12px;--u:3px}
-#menu h1{font-size:32px;font-weight:800;margin:0;color:#fff;text-shadow:0 2px 0 var(--ink)}#menu h1.logo{display:block;font:400 34px/1 Rally;color:#fff}
+#menu h1{font-size:32px;font-weight:800;margin:0;color:#fff;text-shadow:0 2px 0 var(--ink)}.logo div{font-family:Tajawal,sans-serif;font-weight:800;letter-spacing:0;transform:none;-webkit-text-stroke:.12em var(--ink)}
 #menu h2{margin:8px 0 0;font-size:15px;color:#fff;text-shadow:0 1px 3px #000}#menu p{margin:0;color:#fff;text-shadow:0 1px 3px #000}
 #menu .g{display:grid;gap:14px 12px;padding:0 3px}#menu .g2{grid-template-columns:1fr 1fr}#menu .g3{grid-template-columns:repeat(3,1fr)}
 #menu button{height:auto;min-height:50px;min-width:0;flex-direction:column;padding:7px 6px;font:800 16px/1.35 Tajawal,sans-serif}

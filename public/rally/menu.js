@@ -10,7 +10,7 @@ const wins=i=>{const r=store.get('rec',{})[i];return r?'فزت '+r[0]+' من '+r
 const levelButtons=()=>'<div class="g g3">'+LEVELS.map((n,i)=>'<button data-level="'+i+'">'+n+'<small>'+wins(i)+'</small></button>').join('')+'</div>'
 const settings=()=>'<h2>الإعدادات</h2><div class="g g2"><button data-do="look">المظهر</button><button data-do="sound"></button></div><div class="g"><button data-do="help">كيف ألعب</button></div>'
 const menus={
- home:()=>'<h1 class="logo" dir="ltr">RALLY<span>POP</span></h1><p>تنس طاولة فوق السطح. من يصل إلى 11 نقطة أولًا يفز.</p><div class="g"><button disabled>العب عبر الشبكة<small>قريبًا</small></button></div><h2>ضد الكمبيوتر</h2>'+levelButtons()+
+ home:()=>'<h1>تنس الطاولة</h1><p>يفوز من يصل إلى 11 نقطة أولًا.</p><div class="g"><button disabled>العب عبر الشبكة<small>قريبًا</small></button></div><h2>ضد الكمبيوتر</h2>'+levelButtons()+
   '<h2>تعلّم الضربات</h2><div class="g"><button data-do="shots">جرّب الضربات<small>شاهد مسار كل ضربة</small></button></div>'+settings(),
  pause:()=>'<h1>توقف مؤقت</h1><p>النتيجة: أنت '+score[0]+'، الكمبيوتر '+score[1]+' · '+LEVELS[difficulty]+'</p><div class="g"><button class="yellow" data-do="resume">متابعة اللعب</button></div>'+settings()+
   '<div class="g g2"><button data-do="again">ابدأ من جديد</button><button data-do="home">قائمة اللعبة</button></div>',
