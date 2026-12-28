@@ -126,6 +126,7 @@ h1{font-size:clamp(19px,4vmin,32px);font-weight:normal;color:#ffdf5d;margin:0 au
 html[data-th=pif]{--ink:#141414;--navy:#1F1D19;--cyan:#EFE6D2;--pink:#C9A227}
 html[data-th=pif] main{--btn:#C9A227;--btnInk:#141414;--btnTop:#E3BC3F;--btnLow:#8a6d12;--soft:#A8A08F}
 main{--btn:#ffda42;--btnInk:#241536;--btnTop:#fff6a1;--btnLow:#ef8e32;--soft:#cfc6ea}
+html[data-th=pif] #serves button[aria-pressed=true],html[data-th=pif] #powers button[aria-pressed=true]{background:#C9A227;color:#141414}html[data-th=pif] #readout{color:#E3BC3F}
 html[data-th=pif] .scores{background:var(--navy)}
 .yellow,#menu button.yellow{background:var(--btn);color:var(--btnInk);box-shadow:var(--u) 0 var(--ink),calc(-1*var(--u)) 0 var(--ink),0 calc(-1*var(--u)) var(--ink),0 calc(var(--u)*2) var(--ink),inset 0 var(--u) var(--btnTop),inset 0 calc(-2*var(--u)) var(--btnLow)}
 html[data-th=pif] section{background:#1F1D19}html[data-th=pif] .choiceRow button,html[data-th=pif] #motion{background:#3A352C}html[data-th=pif] #choices legend,html[data-th=pif] h1{color:#C9A227}

@@ -11,7 +11,7 @@
 <style>
 /* {{NAME_EN}} identity: charcoal, bisht gold, ivory. Reem Kufi for Arabic display, Alexandria for everything else.
    The admin's three colours (main, background, cards) still apply on top; the brand values are the defaults. */
-:root{--charcoal:#141414;--gold:#C9A227;--ivory:#EFE6D2;--gold-tint:#EADBB0;--gold-ink:#6E560A;--paper:#EFE6D2;--surface:#FAF6EC;--field:#E6DBC3;--line:#D9CDB3;--line2:#C9BC9F;--ink:#141414;--mute:#5E574B;--acc:#C9A227;--accInk:#141414;--focus:#141414;--ok:#2F6B3F;--danger:#A33A2A;
+:root{--charcoal:#141414;--gold:#C9A227;--ivory:#EFE6D2;--gold-tint:#EADBB0;--gold-ink:#6E560A;--paper:{{BG}};--surface:{{CARD}};--field:#E6DBC3;--line:#D9CDB3;--line2:#C9BC9F;--ink:#141414;--mute:#5E574B;--medal:#CAA328;--acc:#C9A227;--accInk:#141414;--focus:#141414;--ok:#2F6B3F;--danger:#A33A2A;
   --disp:"Alexandria",system-ui,sans-serif;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg,var(--paper));color:var(--bgInk,var(--ink));font:15px/1.65 "Alexandria",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100dvh}
@@ -75,7 +75,7 @@ input[type=color]{padding:3px;height:44px}
 /* this week's table of friends */
 #wkBox{margin-bottom:24px}.wkH{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}.wkH h2{font:700 20px/1.4 var(--disp)}
 .wkR{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:14px;margin-top:4px}.wkR.me{background:var(--gold-tint)}.wkR .av{width:44px;height:44px;flex:none}.wkR>div{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}
-.wkR .n{width:30px;height:30px;flex:none;border-radius:99px;display:grid;place-items:center;font:700 14px/1 var(--disp);color:var(--mute)}.wkR .n1{background:var(--gold);color:var(--charcoal)}.wkR .n2{background:#C5CEDA;color:var(--charcoal)}.wkR .n3{background:#E2AC7E;color:var(--charcoal)}
+.wkR .n{width:30px;height:30px;flex:none;border-radius:99px;display:grid;place-items:center;font:700 14px/1 var(--disp);color:var(--mute)}.wkR .n1{background:var(--medal);color:var(--charcoal)}.wkR .n2{background:#C5CEDA;color:var(--charcoal)}.wkR .n3{background:#E2AC7E;color:var(--charcoal)}
 .wkR>b{white-space:nowrap;font:700 15px/1.4 var(--disp)}.wkP{margin:12px 0 0;font-size:14px;color:var(--mute)}.wkP b{color:var(--ink)}
 .wkL{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:12px 16px;border-radius:16px;border:1px solid var(--line2);background:var(--card,var(--surface));color:var(--ink);text-decoration:none;font-size:14.5px}.wkL b{white-space:nowrap}
 /* games: the whole card opens the game */
@@ -117,7 +117,7 @@ input[type=color]{padding:3px;height:44px}
 .av.fx img{width:100%;height:100%;display:block}
 .av.fx .fr{position:absolute;inset:-9.2%;width:118.4%;height:118.4%;max-width:none;pointer-events:none}
 .frG{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:14px 10px;max-width:760px}.frG>div{text-align:center;font-size:13px;font-weight:600}.frG .av,.frG .q{width:72px;height:72px;margin:0 auto 6px}.frG .off{opacity:.45}
-.frG .q{display:grid;place-items:center;border-radius:50%;font:700 26px/1 var(--disp);background:var(--field);border:2px dashed var(--line)}.frG .q.t-s{border-color:#8FA0B0}.frG .q.t-g{border-color:var(--gold)}
+.frG .q{display:grid;place-items:center;border-radius:50%;font:700 26px/1 var(--disp);background:var(--field);border:2px dashed var(--line)}.frG .q.t-s{border-color:#8FA0B0}.frG .q.t-g{border-color:var(--medal)}
 /* the avatar room */
 .room{background:radial-gradient(circle at 50% 30%,#3a3222,#141414 65%);color:var(--ivory);border-radius:16px;padding:22px 16px 18px;text-align:center}
 .room>.av{width:176px;height:176px;margin:0 auto;font-size:58px}.room>b{display:block;font:700 20px/1.4 var(--disp);margin-top:12px}.room>small{color:#CFC5B0;font-size:13px}
@@ -144,7 +144,7 @@ input[type=color]{padding:3px;height:44px}
 .avG.wc button{aspect-ratio:auto;border-radius:16px;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;height:auto}.avG.wc .av{width:86%;height:auto;aspect-ratio:1;flex:none}.avG.wc .cap{white-space:nowrap}
 .seg button .dot{display:inline-block;min-width:18px;height:18px;margin-inline-start:6px;border-radius:99px;background:var(--gold);color:var(--charcoal);font:700 11px/18px var(--disp);padding:0 5px}
 @media (prefers-reduced-motion:reduce){.shelf svg,#gift .gbox,#gift .stage .av{animation:none!important}}
-.lv{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:5px 9px;border-radius:99px;white-space:nowrap;color:#141414;background:#E3AE80}.lv.t-s{background:#C7D0D9}.lv.t-g{background:var(--gold)}
+.lv{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:5px 9px;border-radius:99px;white-space:nowrap;color:#141414;background:#E3AE80}.lv.t-s{background:#C7D0D9}.lv.t-g{background:var(--medal)}
 .pN{display:inline-flex;align-items:center;gap:8px;min-width:0}.pN .av{width:40px;height:40px}#who .av{width:46px;height:46px}
 #who{color:#CFC5B0;text-decoration:none}
 /* my account: who I am on top, then the sections */
@@ -167,7 +167,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .avG{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px;max-width:760px}.avG .fx{font-size:28px!important}
 .avG button{position:relative;padding:0;min-height:0;aspect-ratio:1;background:none;border-radius:50%;border:3px solid transparent}
 .tw:has(.pN) td:first-child{white-space:normal}.avG button>*{width:100%;height:100%;font-size:26px}.avG button[aria-pressed=true]{border-color:var(--ink)}
-.avG .q{display:grid;place-items:center;border-radius:50%;font:700 30px/1 var(--disp)!important;background:#1C1B18}.avG .q.t-s{color:#C3CFDA;border:2px solid #8FA0B0}.avG .q.t-g{color:#E3BC3F;border:2px solid var(--gold)}.avG button:disabled>.q{filter:none;opacity:1}.avG button:disabled{cursor:default}.avG button:disabled>*{filter:grayscale(.7);opacity:.65}
+.avG .q{display:grid;place-items:center;border-radius:50%;font:700 30px/1 var(--disp)!important;background:#1C1B18}.avG .q.t-s{color:#C3CFDA;border:2px solid #8FA0B0}.avG .q.t-g{color:#E4BD40;border:2px solid var(--medal)}.avG button:disabled>.q{filter:none;opacity:1}.avG button:disabled{cursor:default}.avG button:disabled>*{filter:grayscale(.7);opacity:.65}
 .lvT{width:100%;border-collapse:collapse;font-size:14px}.lvT td,.lvT th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:start}.lvT th{font-size:12px;color:var(--mute);font-weight:600}.lvT td:last-child{font-weight:700;white-space:nowrap}
 .swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--gold);color:var(--charcoal)}
@@ -216,11 +216,18 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 @media (max-width:430px){.kTop th:nth-child(4),.kTop td:nth-child(4){display:none}}
 @media (min-width:600px) and (max-width:999px){.today{grid-template-columns:1fr 1fr}.games{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.brandBig svg{display:block;height:28px;width:auto}
+/* dark page and dark cards */
+html.dk{--gold-tint:color-mix(in srgb,var(--acc) 22%,var(--surface));--gold-ink:var(--acc);--focus:var(--acc);--ok:#8FD6A3;--danger:#FF9A8C}
+.dk header{border-bottom:1px solid var(--line)}
+.dk .td,.dk .meTop{background:var(--surface);border:1px solid var(--line)}
+.dk .seg button[aria-selected=true],.dk .tabs button[aria-selected=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.dk .meTop .bar{background:var(--line)}
 </style>
 </head>
 <body>
 <header><div class="hwrap">
-  <a class="brand" href="./">{{LOGO}}<span class="brandTx"><span class="brandBig" id="brandBig">{{NAME}}</span><span id="title">{{TITLE}}</span></span></a>
+  <a class="brand" href="./">{{LOGO}}<span class="brandTx"><span class="brandBig" id="brandBig">{{WORD}}</span><span id="title">{{TITLE}}</span></span></a>
   <nav id="nav" hidden>
     <a href="#play" data-v="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg><span data-t="nPlay"></span></a>
     <a href="#rooms" data-v="rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.4-3.8 3-5.8 6.5-5.8s6.1 2 6.5 5.8M16 4.8a3.500 3.5 0 010 6.4M18 14.6c2 .8 3.200 2.600 3.500 5.400"/></svg><span data-t="nRooms"></span><i class="dot" id="nDot" hidden></i></a>
@@ -405,8 +412,8 @@ const OLD_DEF={bg:['#0e0b14','#f4f2ed'],card:['#1a1524','#ffffff'],accent:['#e05
 const hexOk=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const lum=c=>{const v=parseInt(c.slice(1),16);return(.299*(v>>16)+.587*(v>>8&255)+.114*(v&255))/255};
 const mix=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),f=(x,y)=>Math.round(x+(y-x)*t);return'#'+[f(A>>16,B>>16),f(A>>8&255,B>>8&255),f(A&255,B&255)].map(x=>x.toString(16).padStart(2,'0')).join('')};
-const pick=(c,k,d)=>hexOk(c)&&!OLD_DEF[k].includes(c.toLowerCase())?c:d;
-const BRAND={accent:'#C9A227',bg:'#EFE6D2',card:'#FAF6EC'};
+const pick=(c,k,d)=>hexOk(c)&&!OLD_DEF[k].includes(c.toLowerCase())&&!'{{OLD}}'.includes(c.toLowerCase())?c:d;
+const BRAND={accent:'#C9A227',bg:'{{BG}}',card:'{{CARD}}'};
 const GAME_LOGO={baloot:1,kalima:1,kalak:1,mafia:1,sudoku:1,hoops:1,billiard:1,rally:1};const logoOf=id=>GAME_LOGO[id]?'brand/games/'+id+'.svg':'';
 function applyLang(){document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
   for(const el of document.querySelectorAll('[data-t]'))el.textContent=T(el.dataset.t);
@@ -418,8 +425,8 @@ function paint(){const c=site||{},R_=document.documentElement.style;const acc=pi
   R_.setProperty('--field',mix(cd,dk?'#ffffff':'#6E560A',dk?.06:.12));R_.setProperty('--ink',dk?'#EFE6D2':'#141414');R_.setProperty('--mute',dk?'#A8A08F':'#5E574B');
   R_.setProperty('--line',mix(cd,dk?'#ffffff':'#000000',dk?.14:.1));R_.setProperty('--line2',mix(cd,dk?'#ffffff':'#000000',dk?.22:.16));
   R_.setProperty('--bgInk',bgDk?'#EFE6D2':'#141414');R_.setProperty('--bgMute',bgDk?'#A8A08F':'#5E574B');R_.setProperty('--accInk',lum(acc)>.5?'#141414':'#FFFFFF');
-  document.documentElement.style.colorScheme=dk?'dark':'light';
-  const ttl=LANG==='en'?(c.title_en||AR_EN[c.title]||(/[\u0600-\u06FF]/.test(c.title||'')?'My games':c.title)||'My games'):(c.title||T('myGames'));$('title').textContent=ttl;$('brandBig').innerHTML=LANG==='en'?'{{NAME_EN_HTML}}':'{{NAME}}';document.title=(LANG==='en'?'{{NAME_EN}}':'{{NAME}}')+' · '+ttl;
+  document.documentElement.style.colorScheme=dk?'dark':'light';document.documentElement.classList.toggle('dk',dk&&bgDk);
+  const ttl=LANG==='en'?(c.title_en||AR_EN[c.title]||(/[\u0600-\u06FF]/.test(c.title||'')?'My games':c.title)||'My games'):(c.title||T('myGames'));$('title').textContent=ttl;$('brandBig').innerHTML=LANG==='en'?'{{WORD_EN}}':'{{WORD}}';document.title=(LANG==='en'?'{{NAME_EN}}':'{{NAME}}')+' · '+ttl;
   $('games').innerHTML=(c.games||[]).filter(g=>!g.hidden).map(g=>{const pic=g.img||'',lg=logoOf(g.id);return`<a class="game" href="${esc(g.path)}"><div class="pic">${pic?`<img src="${esc(pic)}" alt="">`:lg?`<img class="glogo" src="${lg}" alt="">`:`<span class="gl" aria-hidden="true">${esc(initial(gTx(g,'name')))}</span>`}${g.online||ONLINE_IDS.includes(g.id)?`<span class="pill">${T('netPill')}</span>`:''}${isNew(g.id)?`<span class="pill new">${T('newPill')}</span>`:''}</div><div class="gb"><b>${esc(gTx(g,'name'))}</b><span>${esc(gTx(g,'desc'))}</span></div></a>`}).join('');
   drawToday();
   drawOnl()}

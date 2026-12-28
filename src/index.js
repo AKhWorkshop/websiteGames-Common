@@ -386,7 +386,7 @@ export class Account extends DurableObject {
 }
 
 // one for everybody: transfer codes and wrong-guess counters
-const SITE_DEFAULT = { title: "{{TITLE}}", title_en: "{{TITLE_EN}}", accent: "#C9A227", bg: "#EFE6D2", card: "#FAF6EC",
+const SITE_DEFAULT = { title: "{{TITLE}}", title_en: "{{TITLE_EN}}", accent: "#C9A227", bg: "{{BG}}", card: "{{CARD}}",
   // a new site starts with every game; the admin can hide or delete any of them
   games: [
     {"id": "rally", "name": "تنس الطاولة", "name_en": "Table Tennis", "desc": "العب ضد الكمبيوتر بثلاثة مستويات، واختر نوع الإرسال والضربة.", "desc_en": "Play the computer on three levels, and choose your serve and shot.", "path": "rally/", "online": false, "img": ""},
