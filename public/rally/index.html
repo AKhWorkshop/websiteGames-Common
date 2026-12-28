@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="../brand/games/rally.svg"><script src="../track.js" data-game="rally" data-themes="1"></script><title>رالي بوب</title>
+<link rel="preload" href="rally.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<a class="home" href="../">الرئيسية</a>
+<main id="game" dir="ltr">
+<canvas id="court" aria-label="طاولة تنس فوق السطح. حرّك المضرب بالفأرة أو اللمس أو الأسهم، واضغط المسافة لرفع الكرة ثم ضربها." tabindex="0"></canvas>
+<header>
+<div class="logo" aria-label="Rally Pop"><canvas id="mark" width="40" height="36"></canvas><div>RALLY<span>POP</span></div></div>
+<canvas id="chart" width="360" height="112" aria-label="منظر جانبي يقارن مسارات الضربات" hidden></canvas><div class="board" id="board">
+<div class="scores"><span>أنت</span><b id="me">0</b><i>:</i><b id="them">0</b><span>الكمبيوتر</span></div>
+<div class="goal" id="goal" dir="rtl"></div>
+</div>
+<nav>
+<button id="sound"></button>
+<button id="pause"></button>
+<button id="full"></button>
+</nav>
+</header>
+<div id="serveHelp" dir="rtl" hidden></div>
+<div id="notice" role="status" dir="rtl"></div>
+<div id="playbar">
+<button id="leave" class="edge" hidden>قائمة اللعبة</button>
+<div id="serves" hidden aria-label="نوع الإرسال">
+<button data-serve="0"><small>1</small>مستقيم</button>
+<button data-serve="1"><small>2</small>علوي</button>
+<button data-serve="2"><small>3</small>سفلي</button>
+<button data-serve="3"><small>4</small>يسار</button>
+<button data-serve="4"><small>5</small>يمين</button>
+</div>
+<div id="action"><button class="yellow" id="start"></button></div>
+</div>
+<div id="stance" hidden>
+<button id="face"></button>
+<button id="depth"></button>
+</div>
+<div id="powers" hidden>
+<div id="readout" role="status" dir="rtl"></div>
+<button data-shot="drive"><small>1</small>مباشرة</button>
+<button data-shot="topspin"><small>2</small>علوية</button>
+<button data-shot="slice"><small>3</small>سفلية</button>
+<button data-shot="lob"><small>4</small>عالية</button>
+<button data-shot="smash"><small>5</small>ساحقة</button>
+</div>
+<div id="menu" dir="rtl" hidden></div>
+<div id="wardrobe" dir="rtl" hidden>
+<section role="dialog" aria-modal="true" aria-labelledby="themeTitle">
+<div class="themeHeading"><h1 id="themeTitle">المظهر</h1><button id="closeThemes" aria-label="إلغاء تغييرات المظهر"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2L14 14M14 2L2 14" stroke="currentColor" stroke-width="3"/></svg></button></div>
+<div id="choices"></div>
+<div class="motionRow"><span>حركة الخلفية</span><button id="motion" role="switch" aria-checked="true"></button></div>
+<div class="buttons"><button class="yellow" id="applyLook">احفظ</button><button id="resetLook">المظهر الأول</button></div>
+</section></div>
+</main>
+<script src="sound.js"></script><script src="look.js"></script><script src="art.js"></script><script src="play.js"></script><script src="themes.js"></script><script src="menu.js"></script></body></html>

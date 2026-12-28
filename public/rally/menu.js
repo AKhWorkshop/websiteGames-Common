@@ -1,0 +1,56 @@
+// The start, pause, result and help menus. The game itself is in play.js.
+const LEVELS=['سهل','متوسط','صعب']
+const store={
+ all(){try{return JSON.parse(localStorage.getItem('rally'))||{}}catch{return {}}},
+ get(k,d){return this.all()[k]??d},
+ set(k,v){try{localStorage.setItem('rally',JSON.stringify({...this.all(),[k]:v}))}catch{}}
+}
+let menuMode='',overTimer=0,counted=false
+const wins=i=>{const r=store.get('rec',{})[i];return r?'فزت '+r[0]+' من '+r[1]:'لم تلعب بعد'}
+const levelButtons=()=>'<div class="g g3">'+LEVELS.map((n,i)=>'<button data-level="'+i+'">'+n+'<small>'+wins(i)+'</small></button>').join('')+'</div>'
+const settings=()=>'<h2>الإعدادات</h2><div class="g g2"><button data-do="look">المظهر</button><button data-do="sound"></button></div><div class="g"><button data-do="help">كيف ألعب</button></div>'
+const menus={
+ home:()=>'<h1 class="logo" dir="ltr">RALLY<span>POP</span></h1><p>تنس طاولة فوق السطح. من يصل إلى 11 نقطة أولًا يفز.</p><div class="g"><button disabled>العب عبر الشبكة<small>قريبًا</small></button></div><h2>ضد الكمبيوتر</h2>'+levelButtons()+
+  '<h2>تعلّم الضربات</h2><div class="g"><button data-do="shots">جرّب الضربات<small>شاهد مسار كل ضربة</small></button></div>'+settings(),
+ pause:()=>'<h1>توقف مؤقت</h1><p>النتيجة: أنت '+score[0]+'، الكمبيوتر '+score[1]+' · '+LEVELS[difficulty]+'</p><div class="g"><button class="yellow" data-do="resume">متابعة اللعب</button></div>'+settings()+
+  '<div class="g g2"><button data-do="again">ابدأ من جديد</button><button data-do="home">قائمة اللعبة</button></div>',
+ over:()=>'<h1>'+(winner?'فاز الكمبيوتر':'فزت!')+'</h1><p>النتيجة: أنت '+score[0]+'، الكمبيوتر '+score[1]+' · '+LEVELS[difficulty]+'<br>هذا المستوى: '+wins(difficulty)+'</p><div class="g"><button class="yellow" data-do="again">مرة أخرى</button><button data-do="home">قائمة اللعبة</button></div>',
+ help:()=>'<h1>كيف ألعب</h1><ul><li><b>الإرسال:</b> اختر نوعه، وحرّك إصبعك أو الفأرة للتصويب، ثم المس الطاولة لترفع الكرة. اضرب وهي تنزل، حين يصل المؤشر إلى المنطقة الخضراء.</li>'+
+  '<li><b>الرد:</b> اسحب المضرب إلى مكان الكرة بعد ارتدادها، فيضربها وحده. اقترب للكرات القصيرة، وابتعد للطويلة.</li>'+
+  '<li><b>الضربات:</b> العلوية ترفع الكرة المنخفضة ثم تهبط بها، والسفلية تُبطئها بعد الارتداد، والعالية تمنحك وقتًا، والساحقة للكرات المرتفعة فقط. وإن لم تختر فالضربة مباشرة.</li>'+
+  '<li><b>القوانين:</b> يفوز من يصل إلى 11 نقطة بفارق نقطتين. ويتبدل الإرسال كل نقطتين. وإذا لمس الإرسال الشبكة وعبرها يُعاد.</li>'+
+  '<li><b>لوحة المفاتيح:</b> الأسهم للحركة، و1 إلى 5 لاختيار الضربة، والمسافة للضرب، وP للتوقف.</li></ul>'+
+  '<div class="g"><button class="yellow" data-do="back">رجوع</button></div><p><a href="credits.html" target="_blank" rel="noopener">مصادر الأصوات</a></p>'
+}
+function soundLabel(){const el=$('menu').querySelector('[data-do=sound]');if(el)el.textContent='الصوت: '+(muted?'مغلق':'يعمل')}
+function openMenu(mode){
+ clearTimeout(overTimer);overTimer=0;keys={};drag=null
+ menuMode=mode;modal=mode==='home'||mode==='over'?'':'menu'
+ $('menu').innerHTML='<div class="sheet">'+menus[mode]()+'</div>';$('menu').hidden=false;$('menu').scrollTop=0
+ document.body.classList.add('menuOn');soundLabel()
+ const first=$('menu').querySelector('.yellow');if(first)first.focus({preventScroll:true})
+}
+function closeMenu(){$('menu').hidden=true;menuMode='';modal='';document.body.classList.remove('menuOn');canvas.focus({preventScroll:true})}
+function goHome(){practice=false;newMatch();openMenu('home')}
+function play(level){difficulty=level;store.set('level',level);practice=false;counted=false;newMatch();phase='ready';reset();closeMenu()}
+let helpFrom='home'
+const acts={
+ resume:closeMenu,home:goHome,again:()=>play(difficulty),
+ look:()=>openLook(),sound:()=>$('sound').click(),
+ help(){helpFrom=menuMode;openMenu('help')},back:()=>openMenu(helpFrom),
+ shots(){closeMenu();preview('drive')}
+}
+$('menu').onclick=e=>{
+ const el=e.target.closest('button');if(!el)return
+ unlock()
+ if(el.dataset.level)play(+el.dataset.level);else acts[el.dataset.do]()
+}
+// called by play.js whenever the page changes: a finished match is counted once, then its result is shown
+function matchState(){
+ if(phase!=='over'||overTimer||counted)return
+ counted=true
+ const rec=store.get('rec',{}),r=rec[difficulty]||[0,0];rec[difficulty]=[r[0]+(winner?0:1),r[1]+1];store.set('rec',rec)
+ overTimer=setTimeout(()=>openMenu('over'),1100)
+}
+muted=store.get('muted',false);difficulty=clamp(store.get('level',1),0,2);updateIcons()
+openMenu('home')

@@ -389,6 +389,7 @@ export class Account extends DurableObject {
 const SITE_DEFAULT = { title: "{{TITLE}}", title_en: "{{TITLE_EN}}", accent: "#C9A227", bg: "#EFE6D2", card: "#FAF6EC",
   // a new site starts with every game; the admin can hide or delete any of them
   games: [
+    {"id": "rally", "name": "رالي بوب", "name_en": "Rally Pop", "desc": "تنس طاولة فوق السطح. اختر إرسالك وضربتك، واهزم الكمبيوتر في ثلاثة مستويات.", "desc_en": "Rooftop table tennis. Pick your serve and shot, and beat the computer on three levels.", "path": "rally/", "online": false, "img": ""},
     {"id": "billiard", "name": "بلياردو", "name_en": "Billiards", "desc": "ثماني كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.", "desc_en": "8-ball with lifelike movement. Play the computer, or a friend online.", "path": "billiard/", "online": true, "img": ""},
     {"id": "baloot", "name": "بلوت المجلس", "name_en": "Majlis Baloot", "desc": "صن وحكم ومشاريع، وحساب كامل حتى 152. العب عبر الشبكة أو مع الكمبيوتر.", "desc_en": "Sun and Hokm, projects and all the scoring. You and your partner against the computer to 152.", "path": "baloot/", "online": true, "img": ""},
     {"id": "kalima", "name": "كُليَمة", "name_en": "Kulayma", "desc": "ألعاب كلمات عربية: خمّن الكلمة، وحُلّ المتقاطعة، واصعد السلّم بتغيير حرف واحد في كل خطوة.", "desc_en": "Arabic word games: guess by colors or numbers, or climb the ladder one letter at a time.", "path": "kalima/", "online": false, "img": ""},

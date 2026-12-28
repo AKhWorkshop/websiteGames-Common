@@ -392,7 +392,7 @@ const DESC_AR={'صن وحكم، مشاريع وقفط، وحساب على أصو
   'علامات زاوية ووسط، تلوين الخانات، وثلاث مستويات. الصعب يحتاج تفكير فعلًا.':'علامات في الزوايا والوسط، وتلوين للخانات، وثلاثة مستويات. الصعب يحتاج إلى تفكير حقيقي.',
   'اسحب لفوق وارمِ. ثنائيات وثلاثيات من مسافات تتغير، وثلاث متتالية تولّعك.':'اسحب إلى الأعلى وارمِ. رميات ثنائية وثلاثية من مسافات متغيّرة، وثلاث متتالية تشعل حماسك.'};
 /* games added by the code: shown until the admin saves his own list once (then the list, "seen" with it, decides), and marked new until the date */
-const ADDED=[{id:'billiard',name:'بلياردو',name_en:'Billiards',desc:'ثماني كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.',desc_en:'8-ball with lifelike movement. Play the computer, or a friend online.',path:'billiard/',online:true,img:''}],NEW_TILL={billiard:'2027-01-28'};
+const ADDED=[{id:'rally',name:'رالي بوب',name_en:'Rally Pop',desc:'تنس طاولة فوق السطح. اختر إرسالك وضربتك، واهزم الكمبيوتر في ثلاثة مستويات.',desc_en:'Rooftop table tennis. Pick your serve and shot, and beat the computer on three levels.',path:'rally/',online:false,img:''},{id:'billiard',name:'بلياردو',name_en:'Billiards',desc:'ثماني كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.',desc_en:'8-ball with lifelike movement. Play the computer, or a friend online.',path:'billiard/',online:true,img:''}],NEW_TILL={billiard:'2027-01-28',rally:'2027-01-29'};
 const isNew=id=>NEW_TILL[id]&&Date.now()<Date.parse(NEW_TILL[id]);
 const fixSite=c=>{if(c&&c.games)for(const a of ADDED)if(!(c.seen||[]).includes(a.id)&&!c.games.some(g=>g.id===a.id))c.games.unshift({...a});for(const g of c&&c.games||[])g.desc=DESC_AR[g.desc]||g.desc;return c};
 /* a game's name / description in the chosen language. With no English written yet, a known game uses its own English name */
@@ -407,7 +407,7 @@ const lum=c=>{const v=parseInt(c.slice(1),16);return(.299*(v>>16)+.587*(v>>8&255
 const mix=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),f=(x,y)=>Math.round(x+(y-x)*t);return'#'+[f(A>>16,B>>16),f(A>>8&255,B>>8&255),f(A&255,B&255)].map(x=>x.toString(16).padStart(2,'0')).join('')};
 const pick=(c,k,d)=>hexOk(c)&&!OLD_DEF[k].includes(c.toLowerCase())?c:d;
 const BRAND={accent:'#C9A227',bg:'#EFE6D2',card:'#FAF6EC'};
-const GAME_LOGO={baloot:1,kalima:1,kalak:1,mafia:1,sudoku:1,hoops:1,billiard:1};const logoOf=id=>GAME_LOGO[id]?'brand/games/'+id+'.svg':'';
+const GAME_LOGO={baloot:1,kalima:1,kalak:1,mafia:1,sudoku:1,hoops:1,billiard:1,rally:1};const logoOf=id=>GAME_LOGO[id]?'brand/games/'+id+'.svg':'';
 function applyLang(){document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
   for(const el of document.querySelectorAll('[data-t]'))el.textContent=T(el.dataset.t);
   for(const el of document.querySelectorAll('[data-tp]'))el.placeholder=T(el.dataset.tp);
