@@ -1,5 +1,5 @@
 // Makes one site: the shared files here + the site's own files (its public/ wins) → <site>/dist.
-// {{NAME}} and friends are filled from the site's site.json; {{LOGO}} is its logo.svg.
+// {{NAME}} and friends are filled from the site's site.json; {{LOGO}} is its logo.svg, {{LOGO_DARK}} its logo-dark.svg.
 // "colors" in site.json swaps a colour everywhere, e.g. {"#C9A227": "#2E7D5B"}.
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -8,9 +8,11 @@ const HERE = dirname(fileURLToPath(import.meta.url)), TEXT = /\.(html|js|mjs|css
 const list = d => existsSync(d) ? readdirSync(d, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => join(e.parentPath, e.name).slice(d.length + 1).replaceAll("\\", "/")) : [];
 export function build(site) {
   const cfg = JSON.parse(readFileSync(join(site, "site.json"), "utf8")), colors = Object.entries(cfg.colors || {});
-  const words = { ...cfg, LOGO: readFileSync(join(site, "logo.svg"), "utf8").trim() }, map = new Map(colors.map(([a, b]) => [a.slice(1).toLowerCase(), b.slice(1)]));
+  const svg = n => readFileSync(join(site, n + ".svg"), "utf8").trim();
+  const words = { ...cfg, LOGO: svg("logo"), LOGO_DARK: svg("logo-dark") }, map = new Map(colors.map(([a, b]) => [a.slice(1).toLowerCase(), b.slice(1)]));
   const fill = (s, f) => {
     s = s.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => { if (typeof words[k] !== "string") throw Error(`site.json has no ${k} (used in ${f})`); return words[k]; });
+    if (map.size) s = s.replace(/(rgba?\(\s*)(\d+)([ ,]+)(\d+)([ ,]+)(\d+)/g, (m, p, r, a, g, b, u) => { const c = map.get([r, g, u].map(x => (+x).toString(16).padStart(2, "0")).join("")); return c ? p + [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)).join(a) : m; });
     return map.size ? s.replace(/(#|0x)([0-9a-f]{6})\b/gi, (m, p, c) => map.has(c.toLowerCase()) ? p + map.get(c.toLowerCase()) : m) : s;
   };
   const from = new Map();

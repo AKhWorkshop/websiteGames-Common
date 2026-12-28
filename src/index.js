@@ -387,7 +387,16 @@ export class Account extends DurableObject {
 
 // one for everybody: transfer codes and wrong-guess counters
 const SITE_DEFAULT = { title: "{{TITLE}}", title_en: "{{TITLE_EN}}", accent: "#C9A227", bg: "#EFE6D2", card: "#FAF6EC",
-  games: [] };
+  // a new site starts with every game; the admin can hide or delete any of them
+  games: [
+    {"id": "billiard", "name": "بلياردو", "name_en": "Billiards", "desc": "ثماني كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.", "desc_en": "8-ball with lifelike movement. Play the computer, or a friend online.", "path": "billiard/", "online": true, "img": ""},
+    {"id": "baloot", "name": "بلوت المجلس", "name_en": "Majlis Baloot", "desc": "صن وحكم ومشاريع، وحساب كامل حتى 152. العب عبر الشبكة أو مع الكمبيوتر.", "desc_en": "Sun and Hokm, projects and all the scoring. You and your partner against the computer to 152.", "path": "baloot/", "online": true, "img": ""},
+    {"id": "kalima", "name": "كُليَمة", "name_en": "Kulayma", "desc": "ألعاب كلمات عربية: خمّن الكلمة، وحُلّ المتقاطعة، واصعد السلّم بتغيير حرف واحد في كل خطوة.", "desc_en": "Arabic word games: guess by colors or numbers, or climb the ladder one letter at a time.", "path": "kalima/", "online": false, "img": ""},
+    {"id": "kalak", "name": "كذبة القعدة", "name_en": "Majlis Bluff", "desc": "سؤال للجميع، وكل لاعب يكتب جوابًا كاذبًا. اختر الصحيح، واكسب من كل من ينخدع بكذبتك.", "desc_en": "Everyone writes a fake answer. Find the real one and score for every player fooled by your lie.", "path": "kalak/", "online": true, "img": ""},
+    {"id": "mafia", "name": "مافيا الليل", "name_en": "Night Mafia", "desc": "أدوار سرية، وليل ونهار، ونقاش وتصويت. يوزّع الجوال الأدوار ويروي الأحداث. من 5 إلى 16 لاعبًا.", "desc_en": "Secret roles, night and day, debate and vote. The phone deals roles and narrates. 5 to 16 players.", "path": "mafia/", "online": true, "img": ""},
+    {"id": "sudoku", "name": "سودوكو مرسام", "name_en": "Mirsam Sudoku", "desc": "علامات في الزوايا والوسط، وتلوين للخانات، وثلاثة مستويات. الصعب يحتاج إلى تفكير حقيقي.", "desc_en": "Corner and center notes, cell colors and three levels. Hard really makes you think.", "path": "sudoku/", "online": false, "img": ""},
+    {"id": "hoops", "name": "رمية السلة", "name_en": "Hoops", "desc": "اسحب إلى الأعلى وارمِ. رميات ثنائية وثلاثية من مسافات متغيّرة، وثلاث متتالية تشعل حماسك.", "desc_en": "Swipe up and shoot. Twos and threes from changing spots; three in a row and you're on fire.", "path": "hoops/", "online": false, "img": ""}
+  ] };
 export class Codes extends DurableObject {
   async userGet(u) { return (await this.ctx.storage.get("u:" + u)) || null; }
   async userSet(u, rec, onlyNew) { if (onlyNew && (await this.ctx.storage.get("u:" + u))) return false; await this.ctx.storage.put("u:" + u, rec); return true; }
@@ -410,7 +419,7 @@ export class Codes extends DurableObject {
   async setSite(b) {
     const col = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : null, cur = await this.site();
     const games = Array.isArray(b.games) ? b.games.slice(0, 50).map(g => ({ id: String(g.id || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 32), name: String(g.name || "").slice(0, 60), name_en: String(g.name_en || "").slice(0, 60),
-      desc: String(g.desc || "").slice(0, 120), desc_en: String(g.desc_en || "").slice(0, 120), path: String(g.path || "").replace(/[^\w\-./]/g, "").slice(0, 80), online: !!g.online, img: String(g.img || "").slice(0, 200) })).filter(g => g.id) : cur.games;
+      desc: String(g.desc || "").slice(0, 120), desc_en: String(g.desc_en || "").slice(0, 120), path: String(g.path || "").replace(/[^\w\-./]/g, "").slice(0, 80), online: !!g.online, hidden: !!g.hidden, img: String(g.img || "").slice(0, 200) })).filter(g => g.id) : cur.games;
     const s = { title: String(b.title ?? cur.title).slice(0, 60), title_en: String(b.title_en ?? cur.title_en ?? "").slice(0, 60), accent: col(b.accent) || cur.accent, bg: col(b.bg) || cur.bg, card: col(b.card) || cur.card || SITE_DEFAULT.card, games,
       seen: Array.isArray(b.seen) ? b.seen.slice(0, 50).map(x => String(x).slice(0, 32)) : cur.seen || [] };   // games the page adds by itself that the admin has already had in his list
     await this.ctx.storage.put("site", s); return s;
