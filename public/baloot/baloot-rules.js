@@ -35,9 +35,12 @@ function bestProj(){let best=null;R.proj.forEach((ps,p)=>ps.forEach(x=>{const o=
 function scoreRound(){const sun=R.mode==='sun',bt=R.buyer%2,ot=1-bt,tot=sun?26:16,cp=[0,0],pj=[0,0],bal=[0,0];let note='';
   const kab=R.tw[0]===8?0:R.tw[1]===8?1:-1;
   if(kab>=0){cp[kab]=sun?44:25;note='كبوت!'}
-  else{cp[ot]=sun?(R.ab[ot]===65?13:Math.round(R.ab[ot]/10)*2):Math.round(R.ab[ot]/10);cp[bt]=tot-cp[ot]}
   const best=bestProj();
   if(best){const t=best.p%2;R.proj.forEach((ps,p)=>{if(p%2===t)ps.forEach(x=>pj[t]+=x.v)})}
+  /* only the other team's abnat are counted (5 and more goes up) and the buyer gets the rest, so in sun the points are
+     always even. The one exception is a tie, counted with the projects: each team gets half (65-65 is 13-13, 95-95 is 19-19) */
+  const tie=sun&&R.ab[0]+pj[0]*5===R.ab[1]+pj[1]*5;
+  if(kab<0){cp[ot]=sun?(tie?R.ab[ot]/5:Math.round(R.ab[ot]/10)*2):Math.round(R.ab[ot]/10);cp[bt]=tot-cp[ot]}
   if(R.baloot>=0)bal[R.baloot%2]=2;
   const sum=i=>cp[i]+pj[i]+bal[i];
   const rawp=i=>R.ab[i]+pj[i]*(sun?5:10)+bal[i]*10;

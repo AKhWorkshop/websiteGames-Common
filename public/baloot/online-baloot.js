@@ -78,11 +78,12 @@
   function onAnswer(a, from) {
     if (!a || a.ans == null) return; const w = waits.get(a.ans); if (!w || ONL.seat[w.p] !== from) return;
     let v = clean(a.v, w.p);
-    if (v && w.kind === 'bid') {   // the bid must fit the round: the first round's hokum is the shown card's suit, the second's is another suit
+    if (v && w.kind === 'bid') {   // the bid must fit the round: the first round's hokum is the shown card's suit, the second's is named later
       const ps = su(w.data.pub);
-      if (v.t === 'hokum') v.suit = w.data.phase === 1 ? ps : v.suit != null && v.suit !== ps ? v.suit : null;
-      if ((v.t === 'hokum' && v.suit == null && w.data.phase !== 'over') || (v.t === 'ashkal' && !w.data.canAshkal) || (w.data.phase === 'over' && !['sun', 'pass'].includes(v.t))) v = null;
+      if (v.t === 'hokum') v.suit = w.data.phase === 1 ? ps : null;
+      if ((v.t === 'ashkal' && !w.data.canAshkal) || (w.data.phase === 'over' && !['sun', 'pass'].includes(v.t))) v = null;
     }
+    if (v && w.kind === 'suit' && (!('s' in v) || v.s === su(w.data.pub))) v = null;
     if (v && w.kind === 'play' && v.sawa && !w.data.sawa) v = null;
     w.res(v);
   }
@@ -91,6 +92,7 @@
     if ('t' in v) return ['pass', 'sun', 'hokum', 'ashkal'].includes(v.t) ? { t: v.t, suit: v.t === 'hokum' ? (v.suit >= 0 && v.suit < 4 ? v.suit | 0 : null) : undefined } : null;
     if ('v' in v) return v.v === 'sun' || v.v === 'hokum' ? v.v : null;
     if ('yes' in v) return { yes: !!v.yes, lock: !!v.lock };
+    if ('s' in v) return v.s >= 0 && v.s < 4 ? { s: v.s | 0 } : null;
     if (v.sawa) return { sawa: true };
     if ('c' in v) return { c: v.c | 0 };
     return null;
@@ -181,13 +183,10 @@
     try {
       if (a.kind === 'bid') {
         ans = await humanBid(a.phase, { pub: a.pub }, a.canAshkal);
-        if (ans.t === 'hokum' && ans.suit == null) {   // the second round: name the suit (it stays hidden from the others)
-          const ps = su(a.pub), o = []; for (let x = 0; x < 4; x++) if (x !== ps) o.push({ label: 'حكم ' + SU[x], v: x, go: 1 });
-          if (rk(a.pub) !== 7) o.push({ label: 'صن', v: 'sun' });
-          const x = await ask(o, 'سمّ الحكم'); ans = x === 'sun' ? { t: 'sun' } : { t: 'hokum', suit: x };
-        }
       } else if (a.kind === 'confirm') {
-        ans = { v: await ask([{ label: 'أكّد الحكم', v: 'hokum', go: 1 }, ...(a.canSun ? [{ label: 'اقلبه صن', v: 'sun' }] : [])], 'حكم ' + SU[a.suit] + ': هل تؤكّده أم تقلبه صن؟') };
+        ans = { v: await ask([{ label: 'أكّد الحكم', v: 'hokum', go: 1 }, ...(a.canSun ? [{ label: 'اقلبه صن', v: 'sun' }] : [])], a.suit == null ? 'تحدد نوع الحكم بعد أن يقرر الخصم الدبل' : 'حكم ' + SU[a.suit] + ': هل تؤكّده أم تقلبه صن؟') };
+      } else if (a.kind === 'suit') {   // the second hokum: named after the doubling
+        ans = { s: await ask([0, 1, 2, 3].filter(x => x !== su(a.pub)).map(x => ({ label: 'حكم ' + SU[x], v: x, go: 1 })), 'سمّ الحكم') };
       } else if (a.kind === 'dbl') {
         const yes = await ask([{ label: DBW[a.lvl], v: 1, go: 1 }, { label: 'بس', v: 0 }], a.lvl === 2 ? `هل تدبّل على ${a.name}؟` : `${DBW[a.mult]} عليكم. هل ت${a.lvl === 3 ? 'ثرّي' : a.lvl === 4 ? 'فوّر' : 'قهوي'}؟`);
         let lock = false; if (yes && a.lockable) lock = await ask([{ label: 'مفتوح', v: false, go: 1 }, { label: 'مقفل', v: true }], 'مفتوح أم مقفل؟');

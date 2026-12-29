@@ -30,6 +30,8 @@ function hokOk(h,t){const has=c=>h.includes(c),T=r=>t*8+r,J=has(T(4)),N=has(T(2)
   if(N&&trs.length>=4)return true;
   if(J&&projectsOf(h,false).some(x=>x.cards.includes(T(4))))return true;
   return false}
+/* the strongest suit to name, when a person bought the second hokum and left before naming it */
+function bestSuit(h,not){return[0,1,2,3].filter(s=>s!==not).sort((a,b)=>hokScore(h,b)-hokScore(h,a)||h.filter(c=>su(c)===b).length-h.filter(c=>su(c)===a).length)[0]}
 function botBid(p,phase,ctx,ash){const h=R.hands[p],withPub=h.concat(ctx.pub);
   if(phase==='over')return{t:sunScore(withPub)>=9?'sun':'pass'};
   if(phase===1){if(ash&&rk(ctx.pub)<3&&sunScore(h)>=6.5)return{t:'ashkal'};if(sunScore(withPub)>=8)return{t:'sun'};if(hokOk(withPub,su(ctx.pub)))return{t:'hokum',suit:su(ctx.pub)};return{t:'pass'}}
@@ -91,6 +93,12 @@ const TACTICS=[
    play(p,x){const ms=mateSuit(p);if(ms==null)return null;const cs=x.L.filter(c=>su(c)===ms);return cs.length?minBy(cs,str):null}},
   {id:'go-to-mate-top',when:'lead',sure:1,name:'خويه أعلن مشروع وقال أكبر ورقة فيه (بدون الشكل): يعرف الشكل من اللعب ويجيه فورًا إذا ورقته صارت الأعلى',
    play(p,x){const ms=mateGuess(p);if(ms==null)return null;const cs=x.L.filter(c=>su(c)===ms);return cs.length?minBy(cs,str):null}},
+  {id:'return-suit',when:'lead',sure:1,pro:'back',name:'خويه فتح بشكل قبل: يرجع له فيه أول ما ياخذ اللعب. يلعب أعلى ورقة إذا باقي معه ورقتين أو أقل، وإلا أصغر ورقة. وما يرجع لشكل يقطعه الخصم',
+   play(p,x){const m=mate(p),led=R.led;if(!led)return null;
+     for(const s of led[m]){if(isTr(s*8)||led[p].includes(s)||R.void[m].has(s))continue;
+       if(R.mode==='hokum'&&[(p+1)%4,(p+3)%4].some(q=>R.void[q].has(s)&&!R.void[q].has(R.trump)))continue;
+       const cs=x.L.filter(c=>su(c)===s);if(!cs.length)continue;const b=cs.filter(c=>isBoss(c,p));
+       return b.length?maxBy(b,str):cs.length<3?maxBy(cs,str):minBy(cs,str)}return null}},
   {id:'mate-bought-trump',when:'lead',name:'خويه مشتري حكم: يلعب أكبر حكم معه',
    play(p,x){return x.tr.length&&R.buyer!==p&&R.buyer%2===p%2&&trumpsOut(p)?maxBy(x.tr,str):null}},
   {id:'pull-trumps',when:'lead',name:'هو المشتري بالحكم: يسحب الحكم بالورقة المضمونة',
@@ -120,11 +128,20 @@ const TACTICS=[
 ];
 
 /* ---------- مستويات الذكاء ---------- */
-/* easy: يغلط أحيانًا. medium: التكتيكات بس. pro: التكتيكات المضمونة، وبعدها يحسب كل ورقة
+/* easy: يغلط أحيانًا. medium: التكتيكات بس. pro: التكتيكات المضمونة واللي في PRO، وبعدها يحسب كل ورقة
    بمحاكاة: يوزع الورق المخفي عشوائي عشرات المرات (حسب اللي يعرفه: مين فاضي من أي شكل
    والمشاريع المكشوفة) ويكمل الجولة لكل احتمال، ويختار الورقة اللي تجيب أكثر أبناط لفريقه. */
-let SIM=false;
-function lvl(p){if(S.lvAll)return S.lvAll[p];return p===2?(S.aiMate||'pro'):p%2?(S.aiOpp||'medium'):'medium'}
+let SIM=false,ROOT=0;
+/* what only the pro level does. back: returns the partner's suit. guard: keeps the small card that protects a 10.
+   read: guesses the hidden cards from the buying, the projects and every card played so far.
+   goal: counts the round's real result (does the buyer make it?), not only the abnat.
+   sweep: when one team has every trick so far, it thinks about الكبوت before any fixed tactic.
+   deep: four times as many guesses, as far as the time allows. */
+const PRO={back:1,guard:1,read:1,goal:1,sweep:1,deep:1};
+function has(p,k){return SIM?has1(ROOT,k):has1(p,k)}
+function has1(p,k){return lvl(p)==='pro'&&!!PRO[k]}
+/* over the network, a computer that plays with a person is that person's partner, on any side of the table */
+function lvl(p){if(S.lvAll)return S.lvAll[p];return p===2||(ONL.on&&ONL.seat[mate(p)])?(S.aiMate||'pro'):p%2?(S.aiOpp||'medium'):'medium'}
 /* hard rules every level follows (the simulation of the pro level cannot overrule them):
    1. an opponent holds the trick: never give him a 10 or an ace that does not win it. A 10 that is lost anyway
       is kept for the partner's trick, where its 10 points stay with us.
@@ -132,33 +149,60 @@ function lvl(p){if(S.lvAll)return S.lvAll[p];return p===2?(S.aiMate||'pro'):p%2?
       is out of the suit and could still beat the partner's trump.
    3. the other team bought hokum: never open with a trump (unless only trumps are left). */
 function hardRules(p,L){const t=R.trick,keep=f=>{const k=L.filter(f);return k.length?k:L};
-  if(!t.length){if(R.mode==='hokum'&&(R.buyer%2!==p%2||!trumpsOut(p)))L=keep(c=>!isTr(c));return L}
+  if(!t.length){if(R.mode==='hokum'&&(R.buyer%2!==p%2||!trumpsOut(p)))L=keep(c=>!isTr(c));return guardTen(p,L)}
   const led=su(t[0].c),w=winnerIdx(t),top=power(t[w].c,led);
   if(t[w].p%2!==p%2)L=keep(c=>isTr(c)||(rk(c)!==3&&rk(c)!==7)||power(c,led)>top);
   else if(t[w].p===mate(p)&&R.mode==='hokum'&&led!==R.trump&&!L.some(c=>su(c)===led)){
     /* the partner holds the trick (with any card) and I'm out of the suit: no trumping. Only exception: I'm third,
        the opponent after me is out of the suit too and may trump, and the partner's card is not sure to hold */
     const nx=(p+1)%4,danger=t.length===2&&R.void[nx].has(led)&&!R.void[nx].has(R.trump)&&!(isTr(t[w].c)&&isBoss(t[w].c,p));if(!danger)L=keep(c=>!isTr(c))}
-  return L}
+  return L.some(c=>su(c)===led)?L:guardTen(p,L)}
+/* the ace of a suit is still out and I hold its 10 with one small card: that small card stays, if I have another cheap one */
+function guardTen(p,L){if(L.length<2||!has(p,'guard'))return L;const h=R.hands[p];
+  const bad=c=>{const s=su(c),a=s*8+7;return!isTr(c)&&rk(c)!==3&&!R.played.has(a)&&!h.includes(a)&&h.includes(s*8+3)&&h.filter(o=>su(o)===s).length===2};
+  const k=L.filter(c=>!bad(c));return k.some(c=>!isTr(c)&&val(c)<10&&!isBoss(c,p))?k:L}
+/* one team has taken every trick, and at least three of them */
+const sweeping=()=>Math.max(...R.tw)>2&&!Math.min(...R.tw);
 function botPlay(p){const L0=legal(p);if(L0.length===1)return L0[0];const L=hardRules(p,L0);if(L.length===1)return L[0];if(SIM)return heur(p,L).c;
   const v=lvl(p);if(v==='easy'&&Math.random()<.35)return L[Math.random()*L.length|0];
-  const h=heur(p,L);if(v!=='pro'||h.sure)return h.c;return pimc(p,L,h.c)}
+  const h=heur(p,L);if(v!=='pro'||(h.sure&&!(has(p,'sweep')&&sweeping())))return h.c;return pimc(p,L,h.c)}
 /* the bookkeeping every played card does (also used inside simulations) */
-function noteCard(p,card){const t=R.trick;(R.who||(R.who={}))[card]=p;if(!t.length)return null;const led=su(t[0].c);
+function noteCard(p,card){const t=R.trick;(R.who||(R.who={}))[card]=p;if(R.log)R.log.push({p,c:card,e:!!R.ekka});
+  if(!t.length){if(R.led)R.led[p].push(su(card));return null}const led=su(t[0].c);
   if(su(card)!==led)R.void[p].add(led);
   if(su(card)!==led&&!isTr(card)&&rk(card)===7&&t[0].p===mate(p)&&t[winnerIdx(t)].p===mate(p)&&(R.mode==='sun'||R.buyer%2===p%2)){R.want[mate(p)]=su(card);return'إشارة إكة '+SU[su(card)]}
   if(R.buyer%2===p%2&&!isTr(card)&&(rk(card)===6||rk(card)===5)&&su(card)!==led&&t[winnerIdx(t)].p===mate(p)){R.want[mate(p)]=PAIR[su(card)];return'إشارة '+SU[PAIR[su(card)]]}
   return null}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 /* one guess of the hidden hands, consistent with what p knows */
-function sampleWorld(R0,p){const qs=[0,1,2,3].filter(q=>q!==p),fixed={},pool=[];
+function deal(R0,p){const qs=[0,1,2,3].filter(q=>q!==p),fixed={},pool=[];
   for(const q of qs){fixed[q]=R0.hands[q].filter(c=>R0.known[q].has(c));R0.hands[q].forEach(c=>{if(!fixed[q].includes(c))pool.push(c)})}
   for(let tries=0;tries<30;tries++){const hs={},cap={};qs.forEach(q=>{hs[q]=fixed[q].slice();cap[q]=R0.hands[q].length-fixed[q].length});
+    if(R0.up&&has(p,'read')){const{c,p:q}=R0.up;if(hs[q]&&pool.includes(c)){hs[q].push(c);cap[q]--}}
     const strict=tries<25,el=c=>qs.filter(q=>cap[q]>0&&!(strict&&R0.void[q].has(su(c))));
-    const order=shuffle(pool.slice()).sort((a,b)=>el(a).length-el(b).length);let ok=true;
+    const order=shuffle(pool.filter(c=>!qs.some(q=>hs[q].includes(c)))).sort((a,b)=>el(a).length-el(b).length);let ok=true;
     for(const c of order){const e=el(c);if(!e.length){ok=false;break}const q=e[Math.random()*e.length|0];hs[q].push(c);cap[q]--}
-    if(ok){const w=structuredClone(R0);qs.forEach(q=>w.hands[q]=hs[q]);return w}}
+    if(ok)return hs}
   return null}
+function world(R0,p){let hs=deal(R0,p);if(!hs)return null;
+  if(has(p,'read')){const all=[hs],ws=[likely(R0,p,hs)];for(let i=1;i<GUESSES;i++){const h=deal(R0,p);if(h){all.push(h);ws.push(likely(R0,p,h))}}
+    let r=Math.random()*ws.reduce((a,b)=>a+b,0),i=0;while(i<ws.length-1&&(r-=ws[i])>0)i++;hs=all[i]}
+  const w=structuredClone(R0);for(const q in hs)w.hands[q]=hs[q];return w}
+/* how well a guess of the hidden hands explains what everyone saw: the buyer had a hand to buy with, each project said
+   aloud is there, and each card played was allowed and sensible from that hand. */
+const GUESSES=6;
+function likely(R0,p,hs){const log=R0.log||[],H=R0.hands.map((h,q)=>(q===p?h:hs[q]).slice());for(const x of log)H[x.p].push(x.c);
+  if(log.length!==R0.played.size+R0.trick.length)return 1;
+  let w=1;const b=R0.buyer,sun=R0.mode==='sun',keep=R;
+  if(b!==p&&!(sun?sunScore(H[b])>=(R0.up&&R0.up.p!==b?6.5:7.5):hokOk(H[b],R0.trump)))w*=.15;
+  for(let q=0;q<4;q++)if(q!==p&&log.some(x=>x.p===q)){const has=projectsOf(H[q],sun).map(x=>x.n).sort().join(),said=R0.decl[q]?R0.proj[q].map(x=>x.n).sort().join():'';if(has!==said)w*=.15}
+  try{R={...R0,hands:H,trick:[],played:new Set,void:[new Set,new Set,new Set,new Set],want:{},who:{},led:[[],[],[],[]],log:null,tw:[0,0]};
+    for(const x of log){const q=x.p;R.ekka=x.e;
+      if(q!==p){const L=legal(q);if(!L.includes(x.c))w*=.02;else if(L.length>1){const K=hardRules(q,L);if((K.length===1?K[0]:heur(q,K).c)!==x.c)w*=.5}}
+      noteCard(q,x.c);H[q].splice(H[q].indexOf(x.c),1);R.trick.push({p:q,c:x.c});
+      if(R.trick.length===4){R.tw[R.trick[winnerIdx(R.trick)].p%2]++;R.trick.forEach(y=>R.played.add(y.c));R.trick=[]}}}
+  finally{R=keep}
+  return w}
 /* finish the round from here with everyone playing the medium tactics; return our abnat minus theirs */
 function rollout(p,c,team){let q=p;
   for(let g=0;g<40;g++){if(c==null)break;noteCard(q,c);R.hands[q].splice(R.hands[q].indexOf(c),1);R.trick.push({p:q,c});
@@ -166,15 +210,18 @@ function rollout(p,c,team){let q=p;
       R.ab[w%2]+=R.trick.reduce((s,x)=>s+val(x.c),0)+(last?10:0);R.tw[w%2]++;R.trick.forEach(x=>R.played.add(x.c));R.trick=[];
       if(last)break;q=w}else q=(q+1)%4;
     const L=hardRules(q,legal(q));if(!L.length)break;c=L.length===1?L[0]:heur(q,L).c}
+  if(has(team,'goal')){/* the round's result in points, in abnat size, with the abnat themselves as the smaller half */
+    if(!R.resolved&&[0,1].every(t=>R.decl[t]||R.decl[t+2]))R.proj=[[],[],[],[]];else R.proj=R.proj.map((x,q)=>R.decl[q]?x:[]);
+    const s=scoreRound().total;return((s[team]-s[1-team])*(R.mode==='sun'?5:10)+R.ab[team]-R.ab[1-team])/2}
   return R.ab[team]-R.ab[1-team]+(R.tw[team]===8?60:R.tw[1-team]===8?-60:0)}
-function pimc(p,L,hc){const R0=R,team=p%2,N=L.length>5?18:L.length>3?26:34,sc=new Map(L.map(c=>[c,0]));let n=0;SIM=true;
+function pimc(p,L,hc){const R0=R,team=p%2,N=(L.length>5?18:L.length>3?26:34)*(has(p,'deep')?4:1),sc=new Map(L.map(c=>[c,0]));let n=0;ROOT=p;SIM=true;
   const t0=performance.now();
-  try{for(let s=0;s<N;s++){if(performance.now()-t0>140)break;const w=sampleWorld(R0,p);if(!w)break;for(const c of L){R=structuredClone(w);sc.set(c,sc.get(c)+rollout(p,c,team))}n++}}
+  try{for(let s=0;s<N;s++){if(performance.now()-t0>200)break;const w=world(R0,p);if(!w)break;for(const c of L){R=structuredClone(w);sc.set(c,sc.get(c)+rollout(p,c,team))}n++}}
   catch(e){n=0}finally{R=R0;SIM=false}
   if(!n)return hc;let best=hc,bv=sc.get(hc)/n+2;for(const c of L){const v=sc.get(c)/n;if(v>bv){bv=v;best=c}}return best}
 function heur(p,L){const t=R.trick;let x;
   if(!t.length)x={L,tr:L.filter(isTr),nt:L.filter(c=>!isTr(c))};
   else{const led=su(t[0].c),w=winnerIdx(t),top=power(t[w].c,led);x={L,t,led,w,top,win:L.filter(c=>power(c,led)>top)}}
   const when=t.length?'follow':'lead';
-  for(const tc of TACTICS){if(tc.when!==when)continue;const c=tc.play(p,x);if(c!=null&&L.includes(c))return{c,sure:!!tc.sure,id:tc.id}}
+  for(const tc of TACTICS){if(tc.when!==when||(tc.pro&&!has(p,tc.pro)))continue;const c=tc.play(p,x);if(c!=null&&L.includes(c))return{c,sure:!!tc.sure,id:tc.id}}
   return{c:minBy(L,cost)}}

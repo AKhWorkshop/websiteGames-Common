@@ -281,8 +281,8 @@ async function bid(p,phase,ctx,canAshkal){R.turn=p;render();let b;
   if(p===0&&!HL)b=await humanBid(phase,ctx,canAshkal);else if(remote(p)&&(b=await rAsk(p,'bid',{phase,pub:ctx.pub,canAshkal}))){}else{await sleep(750);b=botBid(p,phase,ctx,canAshkal)}
   say(p,(b.t==='pass'&&phase===2?'ولا':WORD[b.t])+(b.t==='hokum'&&b.suit!=null&&phase===1?' '+SU[b.suit]:''));await sleep(550);return b}
 /* bidding. Round 1 hokum: after the others had their chance at sun, the buyer confirms it or turns it to sun.
-   Round 2 hokum ("حكم ثاني"): the suit stays hidden until the others have answered (sun / pass) and the
-   opponents have decided whether to double. */
+   Round 2 hokum ("حكم ثاني"): the buyer names the suit only after the others have answered (sun / pass) and the
+   opponents have decided whether to double (a computer has its suit in mind, and says it then). */
 async function bidding(){const d=G.dealer,order=[1,2,3,4].map(i=>(d+i)%4),ctx={pub:R.pub};
   for(const phase of [1,2])for(const p of order){
     const b=await bid(p,phase,ctx,S.ashkal!=='off'&&(p===d||p===(d+3)%4)&&(phase===1||S.ashkal==='both'));
@@ -296,8 +296,10 @@ async function bidding(){const d=G.dealer,order=[1,2,3,4].map(i=>(d+i)%4),ctx={p
         else{await sleep(600);v=canSun&&sunScore(R.hands[p].concat(ctx.pub))>=8?'sun':'hokum'}
         say(p,v==='sun'?'صن':'أكّدت الحكم');await sleep(550);if(v==='sun')return{buyer:p,mode:'sun',taker:p};
         return{buyer:p,mode:'hokum',trump:b.suit,taker:p}}
-      if(b.suit==null){const ps=su(ctx.pub),o=[];for(let s=0;s<4;s++)if(s!==ps)o.push({label:'حكم '+SU[s],v:s,go:1});if(canSun)o.push({label:'اقلبها صن',v:'sun'});
-        R.turn=0;render();const v=await ask(o,'سمّ الحكم');if(v==='sun'){say(0,'صن');await sleep(500);return{buyer:p,mode:'sun',taker:p}}b.suit=v}
+      if(b.suit==null&&canSun){let v;R.turn=p;render();
+        if(p===0&&!HL)v=await ask([{label:'أكّد الحكم',v:'hokum',go:1},{label:'اقلبه صن',v:'sun'}],'تحدد نوع الحكم بعد أن يقرر الخصم الدبل');
+        else if(remote(p))v=await rAsk(p,'confirm',{suit:null,canSun});
+        if(v==='sun'){say(p,'صن');await sleep(500);return{buyer:p,mode:'sun',taker:p}}}
       return{buyer:p,mode:'hokum',trump:b.suit,taker:p,hidden:true}}}
   return null}
 /* doubling, right after the bidding. Hokum: دبل (an opponent, open or locked) → ثري (the buyer, open) → فور (the doubler,
@@ -337,18 +339,23 @@ async function playRound(){
   let deck;
   if(saved){R=saved.R;deck=saved.st.deck}else{
   deck=[...Array(32).keys()];for(let i=31;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
-  R={hands:[[],[],[],[]],trick:[],mode:null,trump:-1,buyer:-1,pub:null,turn:-1,ab:[0,0],tw:[0,0],played:new Set(),proj:[[],[],[],[]],actual:[],rev:[],want:{},known:[new Set,new Set,new Set,new Set],void:[new Set,new Set,new Set,new Set],decl:[false,false,false,false],who:{},pinfo:[[],[],[],[]],sawa:-1,ekka:false,ekkaP:false,baloot:-1,first:(G.dealer+1)%4};
+  R={hands:[[],[],[],[]],trick:[],mode:null,trump:-1,buyer:-1,pub:null,turn:-1,ab:[0,0],tw:[0,0],played:new Set(),proj:[[],[],[],[]],actual:[],rev:[],want:{},known:[new Set,new Set,new Set,new Set],void:[new Set,new Set,new Set,new Set],decl:[false,false,false,false],who:{},pinfo:[[],[],[],[]],sawa:-1,ekka:false,ekkaP:false,log:[],led:[[],[],[],[]],up:null,baloot:-1,first:(G.dealer+1)%4};
   for(let p=0;p<4;p++)R.hands[p]=deck.splice(0,5);R.pub=deck.shift();sortHand(R.hands[0]);saveRound({stage:'bid',deck:deck.slice()})}
   if(!HL){$('#hand').innerHTML='';clearSlots();hideReveal()}
   panel(`<span class="hint">${esc(NAMES[G.dealer])} يوزّع الورق</span>`);render();say(G.dealer,'أنا الموزع');await raw(RM?0:850);
   const c=await bidding();
   if(!c){panel('<span class="hint">الجميع قالوا بس، توزيع جديد</span>');await sleep(1300);if(!HL)$('#pub').innerHTML='';return null}
-  const reveal=async()=>{if(!c.hidden)return;c.hidden=false;R.turn=c.buyer;render();say(c.buyer,'حكم '+SU[c.trump]);panel(`<span class="hint">${esc(NAMES[c.buyer])}: الحكم ${SU[c.trump]}</span>`);await sleep(1100)};
+  const reveal=async()=>{if(!c.hidden)return;R.turn=c.buyer;render();
+    if(c.trump==null){const ps=su(R.pub);let v;panel(`<span class="hint">${esc(NAMES[c.buyer])} يحدد نوع الحكم</span>`);
+      if(c.buyer===0&&!HL)v=await ask([0,1,2,3].filter(s=>s!==ps).map(s=>({label:'حكم '+SU[s],v:s,go:1})),'سمّ الحكم');
+      else if(remote(c.buyer)){const a=await rAsk(c.buyer,'suit',{pub:R.pub});v=a&&a.s}
+      c.trump=v!=null&&v!==ps?v:bestSuit(R.hands[c.buyer].concat(R.pub),ps)}
+    c.hidden=false;say(c.buyer,'حكم '+SU[c.trump]);panel(`<span class="hint">${esc(NAMES[c.buyer])}: الحكم ${SU[c.trump]}</span>`);await sleep(1100)};
   await doubling(c,reveal);await reveal();
   if(!HL){const pe=$('#pub .card');if(pe){$('#pub').dataset.busy=1;await flyOut([pe],(c.taker===0?$('#hand'):$('#s'+c.taker)).getBoundingClientRect());delete $('#pub').dataset.busy;$('#pub').innerHTML=''}}
   Object.assign(R,{mode:c.mode,trump:c.mode==='hokum'?c.trump:-1,buyer:c.buyer,turn:-1,mult:R.mult||1,lock:!!R.lock,lastDbl:R.lastDbl??-1,qahwa:!!R.qahwa});
   for(let p=0;p<4;p++){if(p===c.taker)R.hands[p].push(R.pub,...deck.splice(0,2));else R.hands[p].push(...deck.splice(0,3))}
-  R.pub=null;R.hands.forEach(sortHand);
+  R.up={c:R.pub,p:c.taker};R.pub=null;R.hands.forEach(sortHand);
   const sun=R.mode==='sun';R.proj=R.hands.map(h=>projectsOf(h,sun));R.actual=R.proj[0];
   if(!HL&&S.proj==='manual')R.proj[0]=[];
   render();await raw(RM?0:750);
