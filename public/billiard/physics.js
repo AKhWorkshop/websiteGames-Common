@@ -81,7 +81,7 @@ function press(pairs, v) {
 }
 const hitRail = (b, nx, nz) => {
   // the edge of the cushion is higher than the middle of the ball (NOSE, in radii): it also turns the ball's roll around
-  const vn = -(b.vx * nx + b.vz * nz), roll = R * (b.wx * nz - b.wz * nx), vc = Math.max(.2 * vn, vn - NOSE * roll), e = Math.max(.6, .84 - .025 * vn), J = (1 + e) * vc / (1 + 2.5 * NOSE * NOSE);
+  const vn = -(b.vx * nx + b.vz * nz), roll = R * (b.wx * nz - b.wz * nx), vc = Math.max(.2 * vn, vn - NOSE * roll), e = .65, J = (1 + e) * vc / (1 + 2.5 * NOSE * NOSE);
   b.wx += 2.5 * J * NOSE / R * nz; b.wz -= 2.5 * J * NOSE / R * nx;
   const sx = b.vx + vn * nx - R * b.wy * nz, sy = -R * (b.wz * nx - b.wx * nz), sz = b.vz + vn * nz + R * b.wy * nx, s = Math.sqrt(sx * sx + sy * sy + sz * sz);
   b.vx += J * nx; b.vz += J * nz;
@@ -122,7 +122,7 @@ function pocketed(b) {
   for (let i = 0; i < 6; i++) { const p = POCKETS[i]; if ((b.x - p.x) ** 2 + (b.z - p.z) ** 2 < p.r * p.r) return i; }
   return -1;
 }
-/* one step of DT. ev collects what happened: {t:'ball',a,b,v} {t:'rail',a,v} {t:'pot',a,p,vx,vz} */
+/* one step of DT. ev collects what happened: {t:'ball',a,b,v,za,zb} {t:'rail',a,v,nx,nz,z} {t:'pot',a,p,vx,vz} */
 export function step(B, ev) {
   let rem = DT;
   for (let guard = 0; guard < 300; guard++) {
@@ -142,8 +142,8 @@ export function step(B, ev) {
     }
     for (const b of B) if (b.on && b.mv) { b.x += b.vx * t; b.z += b.vz * t; }
     rem -= t;
-    if (kind === 1) { const v = -(i1.vx * nx + i1.vz * nz); hitRail(i1, nx, nz); ev && ev.push({ t: 'rail', a: i1.id, v }); }
-    else if (kind === 2) { const v = (i1.vx - i2.vx) * nx + (i1.vz - i2.vz) * nz; ev && ev.push({ t: 'ball', a: i1.id, b: i2.id, v });
+    if (kind === 1) { const v = -(i1.vx * nx + i1.vz * nz); hitRail(i1, nx, nz); ev && ev.push({ t: 'rail', a: i1.id, v, nx, nz, z: i1.z }); }
+    else if (kind === 2) { const v = (i1.vx - i2.vx) * nx + (i1.vz - i2.vz) * nz; ev && ev.push({ t: 'ball', a: i1.id, b: i2.id, v, za: i1.z, zb: i2.z });
       const g = v > .02 && group(B, i1, i2); if (g) press(g, v); else hitBalls(i1, i2, v, nx, nz); }
     for (const b of B) if (b.on && b.mv) {
       const p = pocketed(b); if (p < 0) continue;

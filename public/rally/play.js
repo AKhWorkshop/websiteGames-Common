@@ -9,9 +9,14 @@ arrow:'M0 8H4V6H6V4H8V2H10V4H12V6H14V8H18V11H12V9H10V7H8V9H6V11H0Z',
 help:'M3 2H19V4H21V7H22V14H18V12H16V11H6V12H4V14H0V7H1V4H3Z M5 4V6H3V8H5V10H7V8H9V6H7V4Z M14 7V9H16V7Z M17 4V6H19V4Z'
 }
 function icon(name){let w=name==='help'?22:name==='arrow'?18:16;return '<svg aria-hidden="true" viewBox="0 0 '+w+' 16"><path fill-rule="evenodd" d="'+paths[name]+'"/></svg>'}
+// link: the other player over the network (link.js), or null against the computer
+let link=null,slip=null
 let phase='home',modal='',difficulty=1,muted=false,score=[0,0],serving=0,count=0,timer=0,now=0,winner=0,
 player={},cpu={},b={},keys={},trail=[],sparks=[],last=0,tx=.41,tz=.045,shot='',drag=null,aiError=0,aiTarget=0,aiDelay=0,practice=false,previewTime=0,selected="drive",lastShot=""
 const BACK=-.12, MID=.045, FRONT=.225, TOSS_TIME=1.65
+// On a touch screen the finger holds the handle: the head stays above it, a little larger, and the handle hangs down.
+const TOUCH_SIZE=1.3,GRIP=2.15
+let touch=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches
 let serveAim=0,previewZ=MID,previewSide=1,lockedY=null,lastMouseY=null
 function depthLabel(z){return z<-.025?'بعيد':z>.117?'قريب':'وسط'}
 function positionFactor(z){return clamp((z-MID)/(z>MID?FRONT-MID:MID-BACK),-1,1)}
@@ -23,7 +28,7 @@ const strokes={
  lob:    {label:'عالية',    color:'#e4aaff',speed:.64,depth:.775,spin:.13,bias:.008,desc:'قوس مرتفع يمنحك وقتًا للعودة'},
  smash:  {label:'ساحقة',  color:'#ff805e',speed:1.87,depth:.885,spin:.38,bias:.005,desc:'للكرات المرتفعة. أما المنخفضة فقد تصيب الشبكة'}
 }
-const reasons={NET:'في الشبكة',OUT:'خارج الطاولة',MISSED:'لم تُلحق الكرة','DOUBLE BOUNCE':'ارتدّت مرتين','SERVICE FAULT':'إرسال خاطئ',SHORT:'لم تعبر الشبكة'}
+const reasons={NET:'في الشبكة',OUT:'خارج الطاولة',MISSED:'لم تُلحق الكرة','DOUBLE BOUNCE':'ارتدّت مرتين','SERVICE FAULT':'إرسال خاطئ',LOST:'تأخر الاتصال',SHORT:'لم تعبر الشبكة'}
 let delivery=0,netTime=0,reason='',strikeWindow=false
 const shotButtons=Array.from(document.querySelectorAll('[data-shot]'))
 const shotNames=Object.keys(strokes)
@@ -65,7 +70,9 @@ serveButtons.forEach((el,i)=>el.onclick=()=>selectServe(i))
 function ui(){
  let playing=practice||['rally','toss','point','let'].includes(phase)
  const manual=phase==='toss'&&!serving
- $('action').hidden=playing&&!manual||phase==='home'||phase==='over'
+ $('action').hidden=playing&&!manual||phase==='home'||phase==='over'||!!link&&!!serving
+ const rival=link?link.name:'الكمبيوتر'
+ $('themName').textContent=rival
  $('start').innerHTML=icon('start')+({ready:serving?'استعد':'ارفع الكرة',toss:strikeWindow?'اضرب':'انتظر'}[phase]||'')
  $('serves').hidden=!servingNow()
  $('serveHelp').hidden=!servingNow()
@@ -88,17 +95,17 @@ function ui(){
  $('board').hidden=practice
  $('pause').hidden=practice
  showShot()
- $('notice').textContent=phase==='point'?(winner?'نقطة للكمبيوتر':'نقطة لك'):phase==='over'?(winner?'فاز الكمبيوتر':'فزت!'):phase==='ready'?(serving?'إرسال الكمبيوتر':'إرسالك'):manual?(strikeWindow?'اضرب الآن':'انتظر نزول الكرة'):phase==='let'?'يُعاد الإرسال':''
+ $('notice').textContent=phase==='point'?(winner?(link?'النقطة: '+rival:'نقطة للكمبيوتر'):'نقطة لك'):phase==='over'?(winner?'فاز '+rival:'فزت!'):phase==='ready'?(serving?'إرسال '+rival:'إرسالك'):manual?(strikeWindow?'اضرب الآن':'انتظر نزول الكرة'):phase==='let'?'يُعاد الإرسال':''
 
  if(phase==='point'&&reason)$('goal').textContent=reasons[reason]||reason
- if(phase==='let')$('goal').textContent='لمس الشبكة'
+ if(phase==='let')$('goal').textContent=reason?reasons[reason]||reason:'لمس الشبكة'
  if(phase==='rally'&&b.kind==='serve')$('goal').textContent='إرسال '+deliveries[b.delivery].name
  if(phase==='rally'&&b.last===1&&b.kind==='slice')$('goal').textContent='دوران سفلي'
  canvas.style.cursor=playing&&!manual?'none':'default'
  if(typeof matchState==='function')matchState()
 }
 function reset(){
- count=timer=netTime=0;reason='';shot='';drag=null;trail=[];sparks=[];tx=.415;tz=MID;serveAim=0;lockedY=null
+ count=timer=netTime=0;slip=null;reason='';shot='';drag=null;trail=[];sparks=[];tx=.415;tz=MID;serveAim=0;lockedY=null
  if(phase==='ready'&&!serving){tx=.18;tz=0}
  player={x:tx,z:tz,y:.187,side:1,swing:0,angle:-.68,vx:0}
  cpu={x:-.18,z:.99,y:.22,side:1,swing:0,angle:-.72,vx:0}
@@ -106,6 +113,8 @@ function reset(){
  if(phase==="ready"&&!serving)holdBall()
  ui()
 }
+// two serves each, then one each from 10-10
+function nextServer(){const total=score[0]+score[1];return ((total>=20?total:Math.floor(total/2))+(link?link.shift:0))%2}
 function newMatch(){delivery=0;score=[0,0];serving=0;phase='home';reset()}
 function holdBall(){
  b.x=player.x-.18*player.side;b.y=.16;b.z=0
@@ -124,6 +133,7 @@ function servePlan(){
  return {x:trial.x,depth:trial.z,net:trial.net}
 }
 function serve(){
+ if(link&&(serving||phase!=='ready'&&phase!=='toss'))return
  if(phase==='toss'&&!serving){
   if(timer<TOSS_TIME*.5){$('notice').textContent='انتظر نزول الكرة';return}
   phase='rally';player.x=b.x;player.y=b.y;player.z=0
@@ -137,6 +147,7 @@ function serve(){
  phase='toss';timer=0;strikeWindow=false
  if(serving){b.x=cpu.x+.12;b.z=.99;b.y=.21}
  else holdBall()
+ if(link)link.toss()
  ui()
 }
 function aimAt(x){serveAim=clamp(x,-.8,.8)}
@@ -149,6 +160,7 @@ function burst(n=9){
 function point(side,why=''){
  reason=why
  if(phase!=='rally')return
+ if(link){if(b.last===1)link.call(side,why);return}
  winner=side;score[side]++;phase='point';timer=0;trail=[];ui()
 }
 function style(){
@@ -278,10 +290,16 @@ function strike(who,isServe=false){
   }
  }
  count++;burst(smash?17:8)
+ if(link)link.hit(p)
  paddleImpact(b)
  trail=[];ui()
 }
 function bounce(){
+ // over the network the other player judges the ball I sent: here it only lands
+ if(link&&b.last===0){
+  if(b.net==='mesh'||Math.abs(b.x)>1||b.z<0||b.z>1||b.bounces||b.kind==='serve'&&b.net==='tape'&&b.z>.5){b.dead=true;return}
+  impact('table',.41+.31*Math.abs(b.vy),b.x,b.z);rebound(b,b.serve&&b.z<.5);return
+ }
  if(b.net==='mesh'){point(1-b.last,'NET');return}
  if(Math.abs(b.x)>1||b.z<0||b.z>1){
   point(b.bounces?b.last:1-b.last,b.bounces?'MISSED':'OUT');return
@@ -295,6 +313,7 @@ function bounce(){
   if(b.bounces){point(b.last,'DOUBLE BOUNCE');return}
   if(own){point(1-b.last,'SHORT');return}
   if(b.kind==='serve'&&b.net==='tape'){
+   if(link){link.let();return}
    phase='let';timer=0;trail=[];ui();return
   }
   rebound(b)
@@ -303,6 +322,7 @@ function bounce(){
 }
 function update(dt){
  timer+=dt;netTime=Math.max(0,netTime-dt)
+ if(link)link.tick(dt)
  if(phase==='let'){
   if(timer>1.35){phase='ready';reset()}
   return
@@ -311,8 +331,8 @@ function update(dt){
  for(let p of [cpu,player])p.swing=Math.max(0,p.swing-dt*(p.style==="lob"?2.2:p.style==="smash"?4.6:3.3))
  if(phase==='point'){
   if(timer>1.24){
-   if(Math.max(...score)>=11&&Math.abs(score[0]-score[1])>=2){phase='over';ui();return}
-   let total=score[0]+score[1];serving=(total>=20?total:Math.floor(total/2))%2
+   if(link?link.isOver:Math.max(...score)>=11&&Math.abs(score[0]-score[1])>=2){phase='over';ui();return}
+   serving=nextServer()
    phase='ready';reset()
   }return
  }
@@ -342,10 +362,16 @@ function update(dt){
  player.vx+=(dx-player.vx)*dt*15;player.x+=dx*dt;player.vz=(tz-player.z)*18;player.z+=player.vz*dt
  if(player.x<-.1)player.side=-1
  if(player.x>.1)player.side=1
- player.angle+=((player.side===1?-.68:1.04)+clamp(player.vx*.09,-.29,.29)-player.angle)*dt*14
+ player.angle+=((player.side===1?-.68:1.04)*(touch?.3:1)+clamp(player.vx*.09,-.29,.29)-player.angle)*dt*14
  cpu.angle+=((-cpu.side*.68)-cpu.angle)*dt*11
  if(phase==='home'||phase==='ready'){
   if(!serving)b.x=clamp(player.x-.33*player.side,-.86,.86)
+  return
+ }
+ if(phase==='toss'&&link){   // the other player's toss, until his stroke arrives
+  const t=timer/TOSS_TIME
+  b.y=tossHeight(Math.min(1,t))
+  if(t>1.4){phase='ready';b.y=.26;ui()}
   return
  }
  if(phase==='toss'){
@@ -355,8 +381,13 @@ function update(dt){
   if(t>=1){phase='rally';strike(1,true)}
   return
  }
+ const mine=!!link&&b.last===0
+ if(link&&(link.claimed||mine&&b.dead))return
+ // the answer to my ball needs the time of the trip there and back: slow it a little instead of stopping it at his paddle
+ if(mine){const T=1/Math.max(.4,Math.abs(b.vz));dt*=b.bounces&&!b.serve&&b.z>cpu.z-.04?.35:T/(T+link.lag())}
  const short=b.kind==='slice'||b.delivery===2||b.net==='tape'
  const cpuDepth=b.last!==0?.99:b.net==='tape'?.62:b.delivery===2?.69:short?.835:.99
+ if(!link){
  cpu.z+=clamp(cpuDepth-cpu.z,-dt*.52,dt*.52)
  aiDelay-=dt
  if(b.last===0&&aiDelay<0){
@@ -366,10 +397,11 @@ function update(dt){
   cpu.x+=clamp(dest-cpu.x,-speed*dt,speed*dt)
  }else if(b.last===1)cpu.x+=(0-cpu.x)*dt*2
  if(Math.abs(cpu.x)>.09)cpu.side=Math.sign(-cpu.x)
+ }
  const collision=stepFlight(b,dt)
  if(collision){netTime=.38;$('goal').textContent=collision==='mesh'?'في الشبكة':'لمست الشبكة';burst(6);impact('net',collision==='mesh'?.88:.61,b.x,.5)}
  if(b.y<=.012&&b.vy<0){bounce();if(phase!=='rally')return}
- if(b.net==='mesh')return
+ if(b.net==='mesh'||mine)return
  let ai=b.last===0,p=ai?cpu:player
  // Deep incoming shots must bounce before the paddle can intercept them.
  const contactZ=Math.min(p.z,b.kind==='smash'?.065:b.kind==='topspin'?.15:FRONT)
@@ -439,26 +471,31 @@ function move(x,y){
  lastMouseY=y
  if(lockedY===null||Math.abs(lockedY-y)>H*.05){
   lockedY=null
-  let pos=clamp((near-y-H*.085)/(near-far),-.32,.43)
+  const lift=touch?scale*(.141*TOUCH_SIZE*GRIP-.187):-H*.085
+  let pos=clamp((near-y+lift)/(near-far),-.32,.43)
   tz=clamp(pos/(1.94-.94*pos),BACK,FRONT)
  }
  tx=clamp((x-X)/(half*factor(tz)),-1.24,1.24)
 }
 canvas.onpointermove=e=>{
+ touch=e.pointerType==='touch'
  if(practice||modal)return
  if(e.pointerType==='touch'&&!drag)return
  if(phase==='home'||phase==='over'||phase==='point'||phase==='let')return
  move(e.clientX*W/innerWidth,e.clientY*H/innerHeight)
 }
 canvas.onpointerdown=e=>{
+ touch=e.pointerType==='touch'
  if(practice){preview(selected);return}
  unlock()
  if(phase==='home'||phase==='over')return
- if(phase==='ready'||(phase==='toss'&&!serving)){
+ if(phase==='ready'&&!(link&&serving)||(phase==='toss'&&!serving)){
   if(!serving&&(phase==='ready'||phase==='toss'))move(e.clientX*W/innerWidth,e.clientY*H/innerHeight)
+  // the finger that serves keeps the paddle, without lifting it first
+  if(touch){canvas.setPointerCapture(e.pointerId);drag={time:-1e4,x:e.clientX,y:e.clientY}}
   serve();return
  }
- if(phase==='rally'||phase==='toss'){
+ if(phase==='rally'||phase==='toss'||link){
   canvas.setPointerCapture(e.pointerId);drag={time:performance.now(),x:e.clientX,y:e.clientY}
   move(e.clientX*W/innerWidth,e.clientY*H/innerHeight)
   if(e.pointerType!=='touch')swing(e.button===2?'lob':(shot||'smash'))
@@ -510,16 +547,18 @@ document.onkeydown=e=>{
  if(choice&&(practice||phase==='toss'||phase==='rally'||k==='Space'))swing(choice)
 }
 document.onkeyup=e=>{keys[e.code]=false}
-window.onblur=()=>{keys={};drag=null;if(!practice&&!modal&&['rally','toss'].includes(phase))openMenu('pause')}
+window.onblur=()=>{keys={};drag=null;if(!link&&!practice&&!modal&&['rally','toss'].includes(phase))openMenu('pause')}
 function frame(t){
  let elapsed=Math.min((t-last)/1000,.08);last=t
- if(!modal){
+ if(!modal||link){
   now+=elapsed*1000
   if(practice){animatePreview(elapsed);paint(now);requestAnimationFrame(frame);return}
   if(phase==='rally'){trail.push({...b});if(trail.length>10)trail.shift()}
   while(elapsed>0){let dt=Math.min(elapsed,1/180);update(dt);elapsed-=dt}
   if(phase==='rally'||phase==='toss')showShot()
-  paint(now)
+  // a stroke that arrived from the network starts where the ball was on this screen, then joins its real way
+  const real=b;if(slip&&phase==='rally'){slip.t-=Math.min(.08,(t-(frame.was||t))/1000)*7;if(slip.t>0)b={...b,x:b.x+slip.x*slip.t,y:b.y+slip.y*slip.t,z:b.z+slip.z*slip.t};else slip=null}
+  frame.was=t;paint(now);b=real
  }
  requestAnimationFrame(frame)
 }

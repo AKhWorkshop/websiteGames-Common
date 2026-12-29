@@ -120,6 +120,14 @@ select,.ghost{background:transparent;border:1px solid var(--line);border-radius:
   --sel:hsl(215 95% 55% / .26);--ring:hsl(215 90% 48%);--same:hsl(215 70% 50% / .13);--key:#fff;--bad:#d3262f;color-scheme:light}
 .acts button{font-size:14px;font-weight:500}
 button:focus-visible,select:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.cell.near:not(.sel){background-image:linear-gradient(var(--same),var(--same))}
+#keys button small{position:absolute;top:4px;inset-inline-end:8px;font-size:11px;color:var(--muted)}#keys button.act{background:var(--sel);border-color:var(--ring)}
+:root[data-th="pif"] #tones,:root[data-th="pif"] #sets .opt[data-k=tones]{display:none}   /* the circles only colour the game's own look */
+@media (max-width:430px){header{gap:6px}header h1{font-size:16px}header .ghost{padding:5px 7px;font-size:12px}}
+#sets{z-index:25}#sets .sheet{justify-content:flex-start}#sets .sheet>*{flex:none}#sets .opt{display:flex;align-items:center;gap:12px;text-align:start;background:var(--key);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:52px;width:100%}
+#sets .opt span{flex:1}#sets .opt b{display:block;font-weight:500;font-size:15px}#sets .opt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5}
+#sets .opt i{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:background .15s}#sets .opt i::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:var(--board);transition:inset-inline-start .15s}
+#sets .opt[aria-checked=true] i{background:var(--ring)}#sets .opt[aria-checked=true] i::after{inset-inline-start:21px}
 /* the site's colours (ivory paper, charcoal ink, gold) */
 :root[data-th="pif"]{--bg:#EFE6D2;--board:#FAF6EC;--ink:#141414;--muted:#5E574B;--line:#C9BC9F;--user:#6E560A;--sel:rgb(201 162 39/.30);--ring:#9C7C14;--same:rgb(201 162 39/.15);--key:#FAF6EC;--bad:#A33A2A;color-scheme:light}
 :root[data-th="pif"][data-theme="dark"]{--bg:#141414;--board:#1F1D19;--ink:#EFE6D2;--muted:#A8A08F;--line:#3E3930;--user:#E0BE4E;--sel:rgb(201 162 39/.32);--ring:#C9A227;--same:rgb(201 162 39/.16);--key:#24211C;--bad:#FF8A7A;color-scheme:dark}
@@ -136,16 +144,19 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ring);outline-
     <h3>لعب مفتوح <small>بدون نقاط</small></h3>
     <button class="big cont" id="cont" hidden>تابع لغزك<small id="contS"></small></button>
     <div class="lv"><button data-d="40">سهل<small>يُحل خطوة بخطوة</small></button><button data-d="32">متوسط<small>يحتاج إلى علامات</small></button><button data-d="26">صعب<small>أرقام قليلة وتفكير طويل</small></button></div>
+    <button class="big" id="gear2">الإعدادات</button>
     <details><summary>لغز بتاريخ معيّن</summary><label>اختر التاريخ ثم المستوى. التاريخ نفسه يعطي اللغز نفسه للجميع.<input type="date" id="day"></label></details>
     <details><summary>كيف ألعب</summary><p>املأ الخانات بأرقام من ١ إلى ٩، دون أن يتكرر رقم في الصف أو العمود أو المربع. يمكنك كتابة علامات صغيرة في الزاوية أو الوسط، وتلوين الخانات، وسحب إصبعك لتحديد أكثر من خانة.</p></details>
   </div>
 </div>
+<div class="start" id="sets" hidden dir="rtl" lang="ar"><div class="sheet" id="setL"></div></div>
 <div class="app" dir="rtl" lang="ar">
   <header>
     <h1>سودوكو مرسام</h1>
     <span id="timer">00:00</span>
     <span class="ghost" id="lvl"></span>
-    <button class="ghost" id="new">لعبة جديدة</button>
+    <button class="ghost" id="gear" aria-label="الإعدادات" title="الإعدادات">&#9881;&#xFE0E;</button>
+    <button class="ghost" id="new">قائمة اللعبة</button>
   </header>
   <div class="sub">
     <span id="msg" aria-live="polite">اسحب إصبعك لتحديد أكثر من خانة</span>
@@ -167,7 +178,14 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ring);outline-
 const $=s=>document.querySelector(s);
 const COLORS=[,'hsl(0 85% 62% / .45)','hsl(28 95% 58% / .45)','hsl(50 95% 55% / .5)','hsl(110 60% 50% / .42)','hsl(170 65% 45% / .42)','hsl(205 90% 58% / .45)','hsl(255 80% 68% / .45)','hsl(310 70% 62% / .42)','hsl(220 8% 55% / .45)'];
 const TONES=['w',215,165,280,18,48];
-let S, sel=new Set(), undoStack=[], dragging=false, wrong=new Set(), tick;
+/* the player's choices, kept on this device */
+const SETS=[
+ ['الأرقام والعلامات',[['auto','حذف العلامات تلقائيًا','إذا كتبت رقمًا، تُحذف علامته من صفه وعموده ومربعه',1],['badNote','تلوين العلامة المستحيلة','تصير حمراء إذا كان رقمها مكتوبًا في الصف أو العمود أو المربع',1],['first','اختر الرقم أولًا','اختر رقمًا، ثم المس الخانات لتكتبه فيها',0]]],
+ ['المساعدة',[['dup','تلوين الرقم المكرر','إذا تكرر رقم في صف أو عمود أو مربع',1],['live','كشف الخطأ فورًا','يصير الرقم أحمر إذا لم يكن هو الحل',0],['same','إبراز الأرقام المتشابهة','عند تحديد خانة فيها رقم',1],['area','إبراز الصف والعمود والمربع','للخانة المحددة',0],['left','عدد المتبقي من كل رقم','يظهر على زر الرقم',0]]],
+ ['العرض',[['time','إظهار الوقت','',1],['tones','إظهار ألوان الخلفية','',1]]]];
+const P={};for(const[,l]of SETS)for(const[k,,,d]of l)P[k]=!!d;
+try{const o=JSON.parse(localStorage.getItem('marsam-set'))||{};for(const k in P)if(typeof o[k]==='boolean')P[k]=o[k]}catch(e){}
+let S, active=0, sel=new Set(), undoStack=[], dragging=false, wrong=new Set(), tick;
 
 /* ---------- generator ---------- */
 let rng=Math.random;
@@ -236,21 +254,24 @@ TONES.forEach(h=>{const b=document.createElement('button');b.dataset.h=h;b.style
 function conflicts(){const bad=new Set();S.cells.forEach((x,i)=>{if(x.v)for(const p of PEERS[i])if(S.cells[p].v===x.v){bad.add(i);break}});return bad}
 function render(){
   document.documentElement.style.setProperty('--h',S.h==='w'?215:S.h);document.documentElement.classList.toggle('white',S.h==='w');
-  const bad=conflicts();let focus=0;
-  if(sel.size===1){focus=S.cells[[...sel][0]].v}
+  const bad=P.dup?conflicts():new Set();let focus=0,near=new Set();
+  if(sel.size===1){const i=[...sel][0];focus=S.cells[i].v;if(P.area)near=new Set(PEERS[i])}
+  if(P.first&&active)focus=active;if(!P.same&&!P.first)focus=0;
   const cnt=Array(10).fill(0);
   S.cells.forEach((x,i)=>{const el=cellEls[i];if(x.v)cnt[x.v]++;
     el.classList.toggle('sel',sel.has(i));el.classList.toggle('u',!x.g&&!!x.v);
-    el.classList.toggle('bad',bad.has(i)||wrong.has(i));
+    el.classList.toggle('bad',bad.has(i)||wrong.has(i)||P.live&&!x.g&&!!x.v&&x.v!==S.sol[i]);
     el.classList.toggle('same',!!focus&&x.v===focus&&!sel.has(i));
-    el.style.background=x.k?COLORS[x.k]:'';
+    el.classList.toggle('near',near.has(i));el.style.background=x.k?COLORS[x.k]:'';
     if(x.v)el.textContent=x.v;
-    else{let h='';const pv=new Set(PEERS[i].map(p=>S.cells[p].v));if(x.c.length)h+='<div class="cn">'+x.c.map(d=>`<span${pv.has(d)?' class="x"':''}>${d}</span>`).join('')+'</div>';
+    else{let h='';const pv=new Set(P.badNote?PEERS[i].map(p=>S.cells[p].v):[]);if(x.c.length)h+='<div class="cn">'+x.c.map(d=>`<span${pv.has(d)?' class="x"':''}>${d}</span>`).join('')+'</div>';
       if(x.m.length)h+=`<div class="mid${x.m.length>5?' long':''}">${x.m.map(d=>pv.has(d)?`<b class="x">${d}</b>`:d).join('')}</div>`;el.innerHTML=h}});
   keys.dataset.mode=S.mode;
   [...keys.children].forEach(b=>{const d=+b.dataset.d;
     if(S.mode==='k'){b.innerHTML=`<i style="background:${COLORS[d]}"></i>`;b.classList.remove('done')}
-    else{b.textContent=d;b.classList.toggle('done',S.mode==='v'&&cnt[d]>=9)}});
+    else{b.innerHTML=d+(P.left&&S.mode==='v'?`<small>${Math.max(0,9-cnt[d])}</small>`:'');b.classList.toggle('done',S.mode==='v'&&cnt[d]>=9)}
+    b.classList.toggle('act',P.first&&active===d)});
+  $('#timer').hidden=!P.time;$('#tones').style.visibility=P.tones?'':'hidden';
   [...$('#modes').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   [...$('#tones').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.h===String(S.h)));
   $('#lvl').textContent={40:'سهل',32:'متوسط',26:'صعب'}[S.diff];showTime();
@@ -264,7 +285,7 @@ function press(d){
   const m=S.mode,cs=[...sel].map(i=>[i,S.cells[i]]);snap();wrong.clear();
   if(m==='k'){const all=cs.every(([,x])=>x.k===d);cs.forEach(([,x])=>x.k=all?0:d)}
   else if(m==='v'){const ed=cs.filter(([,x])=>!x.g);const all=ed.length&&ed.every(([,x])=>x.v===d);
-    ed.forEach(([,x])=>{x.v=all?0:d})}
+    ed.forEach(([i,x])=>{x.v=all?0:d;if(!all&&P.auto)for(const p of PEERS[i]){const q=S.cells[p];q.c=q.c.filter(n=>n!==d);q.m=q.m.filter(n=>n!==d)}})}
   else{const key=m==='c'?'c':'m',ed=cs.filter(([,x])=>!x.g&&!x.v);const all=ed.length&&ed.every(([,x])=>x[key].includes(d));
     ed.forEach(([,x])=>{if(all||!x[key].includes(d))toggle(x[key],d)})}
   after()}
@@ -288,10 +309,11 @@ function check(){wrong.clear();let empty=0;S.cells.forEach((x,i)=>{if(!x.v)empty
 /* ---------- input ---------- */
 const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);const c=el&&el.closest('.cell');return c?+c.dataset.i:-1};
 grid.addEventListener('pointerdown',e=>{const i=at(e);if(i<0)return;e.preventDefault();
+  if(P.first&&active){sel=new Set([i]);press(active);return}
   if(sel.size===1&&sel.has(i))sel.clear();else{sel=new Set([i]);dragging=true}render()});
 grid.addEventListener('pointermove',e=>{if(!dragging)return;const i=at(e);if(i>=0&&!sel.has(i)){sel.add(i);render()}});
 addEventListener('pointerup',()=>dragging=false);addEventListener('pointercancel',()=>dragging=false);
-keys.addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(+b.dataset.d)});
+keys.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(P.first){active=active===+b.dataset.d?0:+b.dataset.d;sel.clear();say(active?'المس الخانات لتكتب فيها '+(S.mode==='k'?'اللون':active):'اختر رقمًا');render()}else press(+b.dataset.d)});
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mode=b.dataset.m;save();render();focusKb()}});
 $('#tones').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.h=b.dataset.h==='w'?'w':+b.dataset.h;save();render()}});
 $('#undo').onclick=()=>{undo();focusKb()};$('#erase').onclick=()=>{erase();focusKb()};$('#eraseall').onclick=()=>erase(true);$('#check').onclick=check;
@@ -303,12 +325,21 @@ function openStart(){const st=$('#start'),O=load(),D=daily();if(S)save();st.hidd
   $('#dNote').textContent=window.PIF&&!PIF.signedIn?'سجّل دخولك من الموقع كي تُحسب لك النقاط.':'';
   const go=!!(O&&O.cells&&!O.won);$('#cont').hidden=!go;if(go){const S=O;const n=S.cells.filter(c=>c.v).length;$('#contS').textContent=`${{40:'سهل',32:'متوسط',26:'صعب'}[S.diff]||''} · ${Math.round(n/81*100)}% · ${Math.floor(S.sec/60)}:${String(S.sec%60).padStart(2,'0')}`}$('#day').value=''}
 $('#new').onclick=openStart;
+function openSets(){$('#setL').innerHTML='<h2>الإعدادات</h2>'+SETS.map(([h,l])=>`<h3>${h}</h3>`+l.map(([k,n,d])=>`<button class="opt" role="switch" data-k="${k}" aria-checked="${P[k]}"><span><b>${n}</b>${d?`<small>${d}</small>`:''}</span><i></i></button>`).join('')).join('')+
+  (S&&!S.won&&$('#start').hidden?'<h3>في هذا اللغز</h3><button class="big" id="fillN">اكتب كل العلامات الممكنة<small>في الخانات الفارغة، ويمكنك التراجع</small></button>':'')+'<button class="big cont" id="setOk">تم</button>';
+  $('#sets').hidden=false;$('#sets').firstElementChild.scrollTop=0}
+$('#gear').onclick=$('#gear2').onclick=openSets;
+$('#sets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){P[b.dataset.k]=!P[b.dataset.k];b.setAttribute('aria-checked',P[b.dataset.k]);active=0;try{localStorage.setItem('marsam-set',JSON.stringify(P))}catch(e){}if(S)render();return}
+  if(b.id==='fillN'){snap();const g=S.cells.map(x=>x.v);S.cells.forEach((x,i)=>{if(!x.v)x.m=cands(g,i)});after()}
+  $('#sets').hidden=true});
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 function resume(g){S=Object.assign(g,S?{h:S.h}:{});sel.clear();undoStack=[];wrong.clear();$('#start').hidden=true;say(S.won?'حللته في '+mmss(S.sec):S.day?'تحدي اليوم، وله '+PTS[S.diff]+' نقطة':'اسحب إصبعك لتحديد أكثر من خانة',S.won);render()}
 $('#cont').onclick=()=>resume(load());
 $('#start').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const g=daily().p[b.dataset.t];g?resume(g):newGame(+b.dataset.t,today())});
 $('#start').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)newGame(+b.dataset.d,$('#day').value||null)});
 addEventListener('keydown',e=>{
+  if(!$('#sets').hidden){if(e.key==='Escape')$('#sets').hidden=true;return}if(!S||!$('#start').hidden)return;
   if(e.key>='1'&&e.key<='9')press(+e.key);
   else if(e.key==='Backspace'||e.key==='Delete')erase(e.shiftKey);
   else if(e.key==='z')undo();
@@ -320,7 +351,7 @@ addEventListener('keydown',e=>{
 /* ---------- boot ---------- */
 S=load();
 if(!S||!S.cells||S.cells.length!==81)S=null;else render();openStart();
-tick=setInterval(()=>{if(S&&!S.won&&!document.hidden&&$('#start').hidden){S.sec++;showTime();if(S.sec%5===0)save()}},1000);
+tick=setInterval(()=>{if(S&&!S.won&&!document.hidden&&$('#start').hidden&&$('#sets').hidden){S.sec++;showTime();if(S.sec%5===0)save()}},1000);
 </script>
 <a class="home" href="../">الرئيسية</a>
 

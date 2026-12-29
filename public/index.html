@@ -399,7 +399,7 @@ const DESC_AR={'صن وحكم، مشاريع وقفط، وحساب على أصو
   'علامات زاوية ووسط، تلوين الخانات، وثلاث مستويات. الصعب يحتاج تفكير فعلًا.':'علامات في الزوايا والوسط، وتلوين للخانات، وثلاثة مستويات. الصعب يحتاج إلى تفكير حقيقي.',
   'اسحب لفوق وارمِ. ثنائيات وثلاثيات من مسافات تتغير، وثلاث متتالية تولّعك.':'اسحب إلى الأعلى وارمِ. رميات ثنائية وثلاثية من مسافات متغيّرة، وثلاث متتالية تشعل حماسك.'};
 /* games added by the code: shown until the admin saves his own list once (then the list, "seen" with it, decides), and marked new until the date */
-const ADDED=[{id:'rally',name:'تنس الطاولة',name_en:'Table Tennis',desc:'العب ضد الكمبيوتر بثلاثة مستويات، واختر نوع الإرسال والضربة.',desc_en:'Play the computer on three levels, and choose your serve and shot.',path:'rally/',online:false,img:''},{id:'billiard',name:'بلياردو',name_en:'Billiards',desc:'ثماني كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.',desc_en:'8-ball with lifelike movement. Play the computer, or a friend online.',path:'billiard/',online:true,img:''}],NEW_TILL={billiard:'2027-01-28',rally:'2027-01-29'};
+const ADDED=[{id:'rally',name:'تنس الطاولة',name_en:'Table Tennis',desc:'العب ضد الكمبيوتر بثلاثة مستويات، واختر نوع الإرسال والضربة.',desc_en:'Play the computer on three levels, and choose your serve and shot.',path:'rally/',online:false,img:''},{id:'billiard',name:'بلياردو',name_en:'Billiards',desc:'8 كرات أو 9 كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.',desc_en:'8-ball or 9-ball with lifelike movement. Play the computer, or a friend online.',path:'billiard/',online:true,img:''}],NEW_TILL={billiard:'2027-01-28',rally:'2027-01-29'};
 const isNew=id=>NEW_TILL[id]&&Date.now()<Date.parse(NEW_TILL[id]);
 const fixSite=c=>{if(c&&c.games)for(const a of ADDED)if(!(c.seen||[]).includes(a.id)&&!c.games.some(g=>g.id===a.id))c.games.unshift({...a});for(const g of c&&c.games||[])g.desc=DESC_AR[g.desc]||g.desc;return c};
 /* a game's name / description in the chosen language. With no English written yet, a known game uses its own English name */
@@ -535,7 +535,7 @@ async function openPlayer(no){const D=$('plr');let r;try{r=await acc.player(no)}
 $('plr').onclick=e=>{if(e.target===$('plr'))$('plr').close()};
 $('chg').onclick=async()=>{$('accErr').textContent='';$('accErr').classList.remove('ok');try{await acc.changePassword($('op').value,$('np').value);$('op').value=$('np').value='';$('accErr').textContent=T('chgOk');$('accErr').classList.add('ok')}catch(e){$('accErr').textContent=msgOf(e)}};
 // rooms: online play happens inside each game; this card lists the rooms that are open now and links straight into them
-const ONLINE_IDS=['baloot','mafia','kalak'];
+const ONLINE_IDS=['baloot','mafia','kalak','billiard','rally'];
 const onlGames=()=>((site&&site.games)||[]).filter(g=>!g.hidden&&(g.online||ONLINE_IDS.includes(g.id)));
 const gPath=g=>(g.path||g.id+'/');
 function drawOnl(){const G=onlGames();

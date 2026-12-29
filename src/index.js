@@ -58,6 +58,8 @@ function levelOf(xp) { let l = 1, r = xp || 0; while (l < LVL_MAX && r >= lvlCos
 // what a player wears: an avatar (b1-b6 for everyone, s1-s4 silver, g1-g4 gold), a frame (f1-f10) and a background (bb, bs, bg).
 // Everything past the start comes as a gift at a level, and only counts once the player opens it in the avatar room.
 // "s" / "g" = a picture of that tier picked at random from the ones the player does not have yet
+// billiard cues: the level each one opens at (the same list as public/billiard/cues.js)
+const CUES = { q1: 1, q2: 3, q3: 6, q4: 10, q5: 14, q6: 18, q7: 23, q8: 30, q9: 38, q10: 50 };
 const START = ["b1", "b2", "b3", "b4", "b5", "b6", "f1", "bb"], POOL = { s: ["s1", "s2", "s3", "s4"], g: ["g1", "g2", "g3", "g4"] };
 const GIFTS = { 6: "f2", 11: "f3", 16: "f4", 21: "f5", 22: "bs", 24: "s", 26: "f6", 28: "s", 31: "f7", 33: "s", 35: "s", 36: "f8", 37: "bg", 39: "g", 41: "f9", 43: "g", 46: "f10", 48: "g", 50: "g" };
 // points. Only three games give them:
@@ -297,7 +299,7 @@ async function accountRoutes(req, env, url, route, sub, headers) {
           if (!isAdmin && /^(admin|أدمن|ادمن|الأدمن|الادمن)$/.test(low)) throw fail(409, "name taken");
           if (low && low !== u && await codesStub(env).userGet(low)) throw fail(409, "name taken");
         }
-        for (const k of ["av", "fr", "bg"]) if (k in b) p[k] = String(b[k] || "");
+        for (const k of ["av", "fr", "bg", "cue"]) if (k in b) p[k] = String(b[k] || "");
         return out(await X.setProfile(me.id, u, p));
       }
     }
@@ -390,7 +392,7 @@ const SITE_DEFAULT = { title: "{{TITLE}}", title_en: "{{TITLE_EN}}", accent: "#C
   // a new site starts with every game; the admin can hide or delete any of them
   games: [
     {"id": "rally", "name": "تنس الطاولة", "name_en": "Table Tennis", "desc": "العب ضد الكمبيوتر بثلاثة مستويات، واختر نوع الإرسال والضربة.", "desc_en": "Play the computer on three levels, and choose your serve and shot.", "path": "rally/", "online": false, "img": ""},
-    {"id": "billiard", "name": "بلياردو", "name_en": "Billiards", "desc": "ثماني كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.", "desc_en": "8-ball with lifelike movement. Play the computer, or a friend online.", "path": "billiard/", "online": true, "img": ""},
+    {"id": "billiard", "name": "بلياردو", "name_en": "Billiards", "desc": "8 كرات أو 9 كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.", "desc_en": "8-ball or 9-ball with lifelike movement. Play the computer, or a friend online.", "path": "billiard/", "online": true, "img": ""},
     {"id": "baloot", "name": "بلوت المجلس", "name_en": "Majlis Baloot", "desc": "صن وحكم ومشاريع، وحساب كامل حتى 152. العب عبر الشبكة أو مع الكمبيوتر.", "desc_en": "Sun and Hokm, projects and all the scoring. You and your partner against the computer to 152.", "path": "baloot/", "online": true, "img": ""},
     {"id": "kalima", "name": "كُليَمة", "name_en": "Kulayma", "desc": "ألعاب كلمات عربية: خمّن الكلمة، وحُلّ المتقاطعة، واصعد السلّم بتغيير حرف واحد في كل خطوة.", "desc_en": "Arabic word games: guess by colors or numbers, or climb the ladder one letter at a time.", "path": "kalima/", "online": false, "img": ""},
     {"id": "kalak", "name": "كذبة القعدة", "name_en": "Majlis Bluff", "desc": "سؤال للجميع، وكل لاعب يكتب جوابًا كاذبًا. اختر الصحيح، واكسب من كل من ينخدع بكذبتك.", "desc_en": "Everyone writes a fake answer. Find the real one and score for every player fooled by your lie.", "path": "kalak/", "online": true, "img": ""},
@@ -460,7 +462,7 @@ export class Social extends DurableObject {
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS paid(a TEXT, k TEXT, PRIMARY KEY(a, k))");
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS gifts(a TEXT, lvl INTEGER, item TEXT, at INTEGER, PRIMARY KEY(a, lvl))");
     const have = new Set(this.q("PRAGMA table_info(users)").map(c => c.name));
-    for (const [c, t] of [["nick", "TEXT DEFAULT ''"], ["av", "TEXT DEFAULT ''"], ["xp", "INTEGER DEFAULT 0"], ["fr", "TEXT DEFAULT ''"], ["bg", "TEXT DEFAULT ''"], ["no", "INTEGER"]]) if (!have.has(c)) ctx.storage.sql.exec(`ALTER TABLE users ADD COLUMN ${c} ${t}`);
+    for (const [c, t] of [["nick", "TEXT DEFAULT ''"], ["av", "TEXT DEFAULT ''"], ["xp", "INTEGER DEFAULT 0"], ["fr", "TEXT DEFAULT ''"], ["bg", "TEXT DEFAULT ''"], ["cue", "TEXT DEFAULT ''"], ["no", "INTEGER"]]) if (!have.has(c)) ctx.storage.sql.exec(`ALTER TABLE users ADD COLUMN ${c} ${t}`);
     ctx.storage.sql.exec("UPDATE users SET priv = 'anon' WHERE priv IN ('friends', 'none')");   // before 2.4 these kept the stats private: they start hidden
     this.firstWeek();
   }
@@ -538,15 +540,16 @@ export class Social extends DurableObject {
     return { item, ...(await this.profile(a, u)) };
   }
   async profile(a, u) {
-    this.touch(a, u); await this.sync(); const r = this.q("SELECT nick, av, fr, bg, xp, no FROM users WHERE a = ?", a)[0], c = this.card(r);
-    return { user: u, ...c, no: r.no, xp: r.xp || 0, ...levelOf(r.xp), today: this.day(a, "all"), own: this.own(a), gifts: this.gifts(a, c.lvl), plan: GIFTS };
+    this.touch(a, u); await this.sync(); const r = this.q("SELECT nick, av, fr, bg, cue, xp, no FROM users WHERE a = ?", a)[0], c = this.card(r);
+    return { user: u, ...c, cue: r.cue || "", no: r.no, xp: r.xp || 0, ...levelOf(r.xp), today: this.day(a, "all"), own: this.own(a), gifts: this.gifts(a, c.lvl), plan: GIFTS };
   }
   setProfile(a, u, p) {
     this.touch(a, u);
     const own = this.own(a), bad = (v, re) => v && !(re.test(v) && own.includes(v));
     if (bad(p.av, /^[bsg]\d$/) || bad(p.fr, /^f\d+$/) || bad(p.bg, /^b[bsg]$/)) return { error: "avatar locked", status: 403 };
+    if (p.cue && !(Object.hasOwn(CUES, p.cue) && CUES[p.cue] <= levelOf(this.q("SELECT xp FROM users WHERE a = ?", a)[0].xp).lvl)) return { error: "cue locked", status: 403 };
     if (p.nick != null) this.q("UPDATE users SET nick = ? WHERE a = ?", p.nick, a);
-    for (const k of ["av", "fr", "bg"]) if (p[k] != null) this.q(`UPDATE users SET ${k} = ? WHERE a = ?`, p[k], a);
+    for (const k of ["av", "fr", "bg", "cue"]) if (p[k] != null) this.q(`UPDATE users SET ${k} = ? WHERE a = ?`, p[k], a);
     return this.profile(a, u);
   }
   card(r) { return { nick: r.nick || "", av: r.av || "", fr: r.fr || "f1", bg: r.bg || "bb", lvl: levelOf(r.xp).lvl }; }

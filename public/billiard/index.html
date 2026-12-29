@@ -36,6 +36,12 @@ canvas{display:block;width:100%;height:100%}
 #fine{background-color:rgb(20 20 20/.72);background-image:repeating-linear-gradient(transparent 0 9px,rgb(239 230 210/.45) 9px 10px);background-size:100% 10px}
 #fine::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--gold)}
 .rail.off{opacity:.3;pointer-events:none}
+.pl b span{opacity:.6;font-weight:500}.pl b span.now{opacity:1;font-weight:800;color:var(--gold)}.pl em{font-style:normal;color:#ffb596;font-weight:700}
+.pl{position:relative}.pl .clk{position:absolute;inset-inline-end:10px;top:7px;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}.pl .clk.low{color:#ffb596}
+.float{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:3;white-space:nowrap}
+.ask{position:absolute;left:44px;right:44px;bottom:12px;margin:auto;max-width:360px;z-index:3;background:var(--panel);border:1px solid var(--gold);border-radius:18px;padding:14px;text-align:center}.ask p{margin:0 0 10px;font-size:15px;font-weight:700;line-height:1.6}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;width:100%;max-width:420px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}.seg button{border:0;background:none;border-radius:10px;min-height:42px;font-size:15px;font-weight:700;color:var(--muted)}.seg button[aria-pressed=true]{background:var(--gold);color:#141414}
+.cues{display:flex;flex-direction:column;gap:8px;width:100%;max-width:420px}.cues .btn{display:flex;flex-direction:column;gap:8px;padding:10px 14px;text-align:start}.cues .btn span{display:flex;justify-content:space-between;font-size:15px}.cues .btn span small{margin:0;font-size:13px}.cues canvas{width:100%;height:16px;display:block;direction:ltr}.cues .btn:disabled{cursor:default}.cues .btn:disabled canvas{opacity:.4}
 .bar{display:flex;gap:8px;align-items:center}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 10px;font-size:15px;font-weight:700}
 .btn:active{transform:scale(.97)}
@@ -70,6 +76,8 @@ canvas{display:block;width:100%;height:100%}
     <div class="rail off" id="pow" role="slider" tabindex="0" aria-label="قوة الضربة: اسحب إلى الأسفل ثم أفلت" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><u></u><span>القوة</span></div>
     <div class="rail off" id="fine" aria-label="ضبط دقيق للاتجاه"></div>
     <div id="spinBox" hidden><div class="cue" id="spinPad"><i></i></div>المس موضع ضرب الكرة البيضاء<div class="g g2" style="margin-top:8px"><button class="btn" id="spin0">الوسط</button><button class="btn go" id="spinOk">تم</button></div></div>
+    <button class="btn float" id="push" hidden aria-pressed="false"></button>
+    <div class="ask" id="ask" role="dialog" hidden></div>
     <div class="over" id="over"></div>
   </div>
   <div class="bar"><button class="btn" id="menu">قائمة اللعبة</button><div class="sp"></div><button class="btn" id="view">المنظور: الأعلى</button><button class="btn" id="spinB"><span class="cue"><i></i></span>الدوران</button></div>
@@ -78,11 +86,12 @@ canvas{display:block;width:100%;height:100%}
 <script src="../net.js"></script>
 <script src="../online.js"></script>
 <script type="module">
-/* ---------- بلياردو 3D (three.js): the table, the aiming and the screens. physics.js moves the balls, rules.js judges, ai.js plays ---------- */
+/* ---------- بلياردو 3D (three.js): the table, the aiming and the screens. physics.js moves the balls, rules.js judges, ai.js plays, cues.js draws the cues ---------- */
 import * as THREE from '../hoops/lib/three.module.min.js';
 import { R, HW, HL, DT, VMAX, MAX_SPIN, POCKETS, CUSHIONS, step, strike, cast, predict } from './physics.js';
 import { Game, Host, rack, kind, pack, unpack } from './rules.js';
-import { think } from './ai.js';
+import { think, decide } from './ai.js';
+import { CUES, cueOf, cueMesh, cueIcon } from './cues.js';
 const $ = s => document.querySelector(s), stage = $('#stage'), PI = Math.PI;
 const COL = [0, '#E3B21C', '#2456B8', '#CF2F2A', '#5B2E86', '#E8711D', '#1C7A46', '#7E2323', '#161616', '#E3B21C', '#2456B8', '#CF2F2A', '#5B2E86', '#E8711D', '#1C7A46', '#7E2323'];
 const THEME = { pif: { cloth: 0x5f5636, rub: 0x4f472b, wood: 0x2b2721, floor: 0x141310 }, own: { cloth: 0x1c7048, rub: 0x155a39, wood: 0x5a3318, floor: 0x1a1512 } };
@@ -160,139 +169,194 @@ function turnMesh(b, dt) { const w = Math.sqrt(b.wx * b.wx + b.wy * b.wy + b.wz 
 
 /* ---------- cue stick and aiming line ---------- */
 const stick = new THREE.Group(); scene.add(stick);
-{ const add = (r1, r2, l, y, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 16), m); o.position.y = y; o.castShadow = true; stick.add(o); };
-  add(.0062, .0062, .012, -.006, std({ color: 0x3f7fae, roughness: 1 })); add(.0064, .0064, .02, -.022, std({ color: 0xf4eddb })); add(.0064, .0105, .78, -.422, std({ color: 0xd9b26c, roughness: .4 })); add(.0107, .011, .03, -.827, mats.gold); add(.011, .0145, .56, -1.122, std({ color: 0x1b1916, roughness: .35 })); add(.0147, .0147, .02, -1.412, mats.gold); }
+/* the cue of the player whose turn it is */
+let stickId = ''; function dress(id) { id = cueOf(id); if (id === stickId) return; stickId = id; stick.clear(); stick.add(cueMesh(id)); }
 const lineMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .85, depthWrite: false });
 const bars = [0xffffff, 0xF3D56B, 0xffffff].map((c, i) => { const m = flat(new THREE.PlaneGeometry(1, 1), lineMat(c), .0016); m.receiveShadow = false; if (i === 2) m.material.opacity = .45; return m; });
 const trail = Array.from({ length: 9 }, () => { const m = flat(new THREE.PlaneGeometry(1, 1), bars[2].material, .0016); m.receiveShadow = false; m.visible = false; return m; });
-const ghost = flat(new THREE.RingGeometry(R * .88, R, 40), lineMat(0xffffff), .0018), handRing = flat(new THREE.RingGeometry(R * 1.35, R * 1.6, 40), lineMat(0xC9A227), .0017);
+const ghost = flat(new THREE.RingGeometry(R * .88, R, 40), lineMat(0xffffff), .0018), handRing = flat(new THREE.RingGeometry(R * 1.35, R * 1.6, 40), lineMat(0xC9A227), .0017), holeRing = flat(new THREE.RingGeometry(PR * 1.02, PR * 1.3, 40), lineMat(0xF3D56B), .049); holeRing.visible = false; holeRing.material.depthTest = false;
 function bar(m, x1, z1, x2, z2, w = .0042) { const dx = x2 - x1, dz = z2 - z1, l = Math.hypot(dx, dz); m.visible = l > .004; m.scale.set(w, l, 1); m.position.x = (x1 + x2) / 2; m.position.z = (z1 + z2) / 2; m.rotation.z = Math.atan2(-dx, -dz); }
 
 /* ---------- state ---------- */
+const pref = { type: 8, size: 1, call: true, clock: 0, ...store.get('rules', {}) }, keep = (k, v) => { pref[k] = v; store.set('rules', pref); };
+let myCue = cueOf(store.get('cue', 'q1')), myLvl = 1, called = null, pushing = false, left = 0;
 let mode = null, level = 2, G = null, B = rack(), state = 'menu', ang = 0, power = 0, spin = { x: 0, y: 0 }, view = store.get('view', 'top'), guide = store.get('guide', 'long'), sound = store.get('sound', true);
-let ev = [], legal = [], falling = [], hit = null, cpu = null, N = null, starter = 0, acc = 0, last = performance.now(), camK = view === 'cue' ? 1 : 0, wait = 0;
-const dir = () => ({ x: Math.sin(ang), z: -Math.cos(ang) }), me = () => mode === 'net' ? N.seat : mode === 'cpu' ? 0 : null, human = () => me() === null || G.turn === me(), canAim = () => state === 'aim' && human();
-const you = () => (window.PIF && PIF.name) || 'أنت', nameOf = p => mode === 'net' ? N.names[p] : mode === 'cpu' ? (p ? 'الكمبيوتر' : you()) : 'اللاعب ' + (p + 1);
+let ev = [], was = null, legal = [], falling = [], hit = null, cpu = null, N = null, starter = 0, acc = 0, last = performance.now(), camK = view === 'cue' ? 1 : 0, wait = 0;
+const dir = () => ({ x: Math.sin(ang), z: -Math.cos(ang) }), me = () => mode === 'net' ? N.seat : mode === 'cpu' ? 0 : null, human = () => me() === null || G.seat === me(), mine = t => me() !== null && me() % 2 === t, canAim = () => state === 'aim' && human();
+const you = () => (window.PIF && PIF.name) || 'أنت', nameOf = p => mode === 'net' ? N.names[p] : mode === 'cpu' ? (p === 0 ? you() : p === 2 ? 'شريكك' : G.size === 2 ? `الكمبيوتر ${(p + 1) / 2}` : 'الكمبيوتر') : 'اللاعب ' + (p + 1);
+const seats = t => G.size === 2 ? [t, t + 2] : [t], team = t => seats(t).map(nameOf).join(' و'), cueAt = p => mode === 'net' ? N.cues[p] : mode === 'cpu' ? (p ? ['q3', 'q2', 'q7'][p - 1] : myCue) : p ? ['q4', 'q5', 'q3'][p - 1] : myCue, esc = s => PIFOnline.esc(s);
 function setBall(b) { const m = meshes[b.id]; m.visible = b.on; m.position.set(b.x, R, b.z); }
-function sync() { B.forEach(setBall); }
+function sync() { meshes.forEach((m, i) => { if (!B[i]) m.visible = false; }); B.forEach(setBall); }
 function freshLook() { meshes.forEach(m => { m.quaternion.copy(UP).premultiply(qd.setFromAxisAngle(ax.set(Math.random() - .5, 0, Math.random() - .5).normalize(), Math.random() * .7)); }); sync(); }
 let sayT = 0; function say(t, cls = '', ms = 2600) { const e = $('#say'); e.textContent = t; e.className = 'say on ' + cls; clearTimeout(sayT); if (ms) sayT = setTimeout(() => e.className = 'say ' + cls, ms); }
 const chip = id => `<span class="bl${id > 8 ? ' t' : ''}" style="--c:${COL[id]}"><i>${id}</i></span>`;
 function hud() {
   if (!G) return;
   for (const p of [0, 1]) {
-    const e = $('#p' + p); e.hidden = mode === 'free' && p === 1; e.classList.toggle('on', state !== 'over' && G.turn === p); e.querySelector('b').textContent = mode === 'free' ? 'تمرين حر' : nameOf(p);
+    const e = $('#p' + p); e.hidden = mode === 'free' && p === 1; e.classList.toggle('on', state !== 'over' && G.turn === p); e.querySelector('b').innerHTML = mode === 'free' ? 'تمرين حر' : G.size === 2 ? seats(p).map(s => `<span class="${state !== 'over' && G.seat === s ? 'now' : ''}">${esc(nameOf(s))}</span>`).join(' و') : esc(nameOf(p));
     const l = mode === 'free' ? null : G.left(B, p);
-    e.querySelector('.balls').innerHTML = mode === 'free' ? 'المتبقي: ' + B.filter(b => b.id && b.on).length : l ? (l.length ? l : [8]).map(chip).join('') : 'المجموعة لم تُحدد';
+    e.querySelector('.balls').innerHTML = mode === 'free' ? 'المتبقي: ' + B.filter(b => b.id && b.on).length : G.type === 9 ? (G.turn === p ? 'الهدف: ' + G.legal(B).map(chip).join('') : 'كرات 1 إلى 9') + (G.fouls[p] ? ` <em>· أخطاء متتالية: ${G.fouls[p]}</em>` : '') : l ? (l.length ? l : [8]).map(chip).join('') : 'المجموعة لم تُحدد';
   }
+  clock();
   $('.players').style.gridTemplateColumns = mode === 'free' ? '1fr' : '';
+  const pb = $('#push'); pb.hidden = !(canAim() && G.push && mode !== 'free' && $('#over').hidden); pb.textContent = 'ضربة حرة: ' + (pushing ? 'نعم' : 'لا'); pb.setAttribute('aria-pressed', pushing); pb.classList.toggle('go', pushing);
   for (const id of ['#pow', '#fine']) $(id).classList.toggle('off', !canAim());
   $('#view').textContent = 'المنظور: ' + (view === 'top' ? 'الأعلى' : 'الكرة'); document.querySelectorAll('.cue i').forEach(i => { i.style.left = 50 + spin.x * 50 + '%'; i.style.top = 50 - spin.y * 50 + '%'; });
 }
 
 /* ---------- flow of a game ---------- */
 function start(m, lv, first = 0) {
-  mode = m; if (lv) level = lv; starter = first; G = new Game(first); B = rack(); falling = []; ev = []; spin = { x: 0, y: 0 }; freshLook(); $('#over').hidden = true; $('#spinBox').hidden = true;
+  mode = m; if (lv) level = lv; starter = first; G = new Game(first, m === 'free' ? { type: pref.type } : pref); B = rack(Math.random, G.type); falling = []; ev = []; spin = { x: 0, y: 0 }; freshLook(); $('#over').hidden = true; $('#spinBox').hidden = true;
   if (m === 'free') { G.phase = 'play'; }
-  turn(); say(m === 'free' ? 'اضرب أي كرة، بلا قوانين' : human() ? 'ضربة البداية لك' : 'ضربة البداية للكمبيوتر'); if (m === 'two') say('ضربة البداية: ' + nameOf(first));
+  turn(); say(m === 'free' ? 'اضرب أي كرة، بلا قوانين' : opener());
 }
+const opener = () => me() !== null && human() ? 'ضربة البداية لك' : 'ضربة البداية: ' + nameOf(G.seat);
 function aimAtNearest() { const l = G.legal(B), c = B[0]; let t = null; for (const id of l) { const b = B[id], d = Math.hypot(b.x - c.x, b.z - c.z); if (!t || d < t.d) t = { d, b }; } if (t) ang = Math.atan2(t.b.x - c.x, -(t.b.z - c.z)); }
 function turn() {
-  state = 'aim'; power = 0; showPower(); legal = mode === 'free' ? B.filter(b => b.on && b.id).map(b => b.id) : G.legal(B); spin = { x: 0, y: 0 }; cpu = null;
+  state = 'aim'; power = 0; showPower(); legal = mode === 'free' ? B.filter(b => b.on && b.id).map(b => b.id) : G.legal(B); spin = { x: 0, y: 0 }; cpu = null; called = aimHole = null; pushing = false; left = G.clock; $('#ask').hidden = true; dress(cueAt(G.seat));
   if (G.phase === 'break' || mode === 'free' && !G.shots) ang = 0; else if (G.hand) aimAtNearest();
-  if (mode === 'cpu' && !human()) cpu = { it: think(G, B, level), t: 0 };
+  if (bot()) cpu = { it: think(G, B, level), t: 0 };
   hud();
 }
+/* a seat played by the computer: here, or on the host's device */
+const bot = () => mode === 'cpu' ? !human() : mode === 'net' && N.bot(G.seat);
 const speedOf = p => .3 + Math.pow(p, 1.5) * (VMAX - .3);
-function shoot(p, top, side, speed) {
-  if (state !== 'aim') return; if (mode === 'net' && !speed) return N.fire(p, top, side);
-  state = 'swing'; $('#spinBox').hidden = true; hit = { t: 0, from: p, sp: speed ?? speedOf(p), side, top }; hud();
+function shoot(p, top, side, speed, o = { push: pushing, pocket: pocketNow() }) {
+  if (state !== 'aim') return; if (mode === 'net' && !speed) return N.fire(p, top, side, o);
+  state = 'swing'; $('#spinBox').hidden = true; hit = { t: 0, from: p, sp: speed ?? speedOf(p), side, top, ...o }; hud();
 }
-function go() { const d = hit.d ? { x: hit.d.dx, z: hit.d.dz } : dir(); ev = []; strike(B[0], d.x, d.z, hit.sp, hit.side, hit.top); G.hand = null; state = 'run'; acc = 0; play(pick('cue1', 'cue2'), .3 + Math.min(.7, hit.sp / 6), .35 + hit.sp / 6); }
-const FOUL = { cue: 'سقطت الكرة البيضاء', none: 'لم تلمس البيضاء أي كرة', wrong: 'لمست البيضاء كرة أخرى أولًا', rail: 'لم تلمس أي كرة الحافة', weak: 'ضربة البداية ضعيفة' };
+function go() { const d = hit.d ? { x: hit.d.dx, z: hit.d.dz } : dir(); ev = []; was = G.look(B); strike(B[0], d.x, d.z, hit.sp, hit.side, hit.top); G.hand = null; state = 'run'; acc = 0; play(pick('cue1', 'cue2'), .3 + Math.min(.7, hit.sp / 6), .35 + hit.sp / 6); }
+const FOUL = { cue: 'سقطت الكرة البيضاء', none: 'لم تلمس البيضاء أي كرة', wrong: 'لمست البيضاء كرة أخرى أولًا', rail: 'لم تلمس أي كرة الحافة', weak: 'ضربة البداية ضعيفة: لم تدخل كرة ولم تلمس الحافة أربع كرات', head: 'لمست البيضاء كرة خلف الخط قبل أن تتجاوزه', time: 'انتهى وقت الضربة' };
+const OPT = { play: 'ألعب الطاولة كما هي', rack: 'نرصّ من جديد وأبدأ أنا', again: 'نرصّ من جديد ويبدأ الخصم', back: 'يلعبها الخصم' }, DONE = { play: 'اختار اللعب كما هي', rack: 'رُصّت الكرات من جديد', again: 'رُصّت الكرات من جديد', back: 'أعاد الضربة إلى الخصم' }, WHY = { weak: 'ضربة البداية ضعيفة. ماذا تختار؟', eight: 'دخلت السوداء في ضربة البداية فعادت إلى الطاولة. ماذا تختار؟', eightFoul: 'أخطأ الخصم في ضربة البداية ودخلت السوداء. ماذا تختار؟', push: 'لعب الخصم ضربة حرة. ماذا تختار؟' };
+/* the pocket named for the black: the one touched, or the one the aim points to */
+let aimHole = null; const calling = () => mode && mode !== 'free' && G.call && G.onEight(legal), pocketNow = () => calling() ? called ?? aimHole : null;
 function ended() {
   for (const b of B) { b.mv = false; b.wy = 0; }
   if (mode === 'free') {
     G.shots++; if (!B[0].on) { G.replaceCue(B); G.hand = 'any'; say('أعد البيضاء إلى حيث تريد'); } if (!B.some(b => b.on && b.id)) { const s = G.shots; B = rack(); G.shots = 0; freshLook(); say(`أنهيت الطاولة في ${s} ضربة`, 'good', 4000); } sync(); return turn();
   }
-  const r = mode === 'net' ? N.settle() : G.judge(B, legal, ev); sync();
+  judged(mode === 'net' ? N.settle() : G.judge(B, was, ev, hit));
+}
+/* the end of a shot, or of its time: say what happened, then a choice or the next turn */
+function judged(r) {
+  sync();
   if (r.win !== null) {
-    state = 'over'; hud(); if (mode === 'cpu') { const s = store.get('cpu', {}), k = s[level] || [0, 0]; k[1]++; if (r.win === 0) k[0]++; s[level] = k; store.set('cpu', s); }
+    state = 'over'; hud(); if (mode === 'cpu') { const s = store.get('cpu', {}), q = recKey(level), k = s[q] || [0, 0]; k[1]++; if (r.win === 0) k[0]++; s[q] = k; store.set('cpu', s); }
     return finish(r);
   }
-  const next = nameOf(G.turn), my = me() !== null && human(), mine = my ? 'دورك' : 'دور ' + next;
-  if (r.foul) say(`${FOUL[r.foul]} · ${my ? 'ضع البيضاء حيث تريد' : mode === 'cpu' ? 'البيضاء للكمبيوتر' : next + ' يضع البيضاء'}${G.hand === 'head' ? ' خلف الخط' : ''}`, 'bad', 4200);
-  else if (r.back8) say('عادت السوداء إلى الطاولة · ' + mine);
-  else if (r.group) say(`${r.me === me() ? 'مجموعتك' : 'مجموعة ' + nameOf(r.me)}: ${r.group === 's' ? 'السادة' : 'المخططة'}`, 'good', 3600);
-  else { const l = G.legal(B); if (l.length === 1 && l[0] === 8 && human()) say(mine + ' · بقيت السوداء', 'good'); else if (!r.again) say(mine); }
-  turn();
+  const next = nameOf(G.seat), my = me() !== null && human(), now = my ? 'دورك' : 'دور ' + next, eight = G.legal(B);
+  if (r.foul) say(`${FOUL[r.foul]} · ${!G.hand || G.phase === 'break' ? now : (my ? 'ضع البيضاء حيث تريد' : 'البيضاء بيد ' + next) + (G.hand === 'head' ? ' خلف الخط' : '')}${G.type === 9 && r.row === 2 ? ` · خطآن متتاليان على ${team(r.me)}، والثالث خسارة` : ''}`, 'bad', 4600);
+  else if (r.push) say('ضربة حرة · ' + now);
+  else if (r.back) say((r.back === 8 ? 'عادت السوداء' : 'عادت الكرة 9') + ' إلى الطاولة · ' + now);
+  else if (r.group) say(`${mine(r.me) ? 'مجموعتك' : 'مجموعة ' + team(r.me)}: ${r.group === 's' ? 'السادة' : 'المخططة'}`, 'good', 3600);
+  else if (G.onEight(eight) && human()) say(now + ' · بقيت السوداء' + (G.call ? '، والمس الجيب الذي تريده لها' : ''), 'good', 3600);
+  else if (!r.again || G.size === 2) say(now + (G.push && human() ? ' · لك ضربة حرة إن أردت' : '')); else if (G.push && human()) say('لك ضربة حرة إن أردت');
+  G.ask ? ask() : turn();
 }
+/* a choice after a weak break, the black on the break, or a push out */
+let askT = 0;
+function ask() {
+  state = 'ask'; cpu = null; askT = 0; power = 0; showPower(); const a = G.ask, e = $('#ask'); hud(); e.hidden = false;
+  if (bot() || !human()) { e.innerHTML = `<p>${esc(nameOf(G.seat))} يختار الآن…</p>`; return; }
+  e.innerHTML = `<p>${me() === null ? esc(nameOf(G.seat)) + ': ' : ''}${WHY[a.why]}</p><div class="g">${a.opts.map((o, i) => `<button class="btn${i ? '' : ' go'}" data-o="${o}">${a.why === 'eight' && o === 'rack' ? 'نرصّ من جديد وأبدأ مرة أخرى' : OPT[o]}</button>`).join('')}</div>`;
+  e.querySelectorAll('[data-o]').forEach(b => b.onclick = () => choose(b.dataset.o));
+}
+function choose(o) { if (state !== 'ask') return; if (mode === 'net') return N.choose(o); const who = nameOf(G.seat); chosen(G.answer(B, o), o, who); }
+function chosen(b, o, who) { const again = b !== B && (o === 'rack' || o === 'again'); B = b; if (again) { falling = []; freshLook(); } turn(); say(again ? DONE[o] + ' · ' + opener() : `${who} ${DONE[o]} · ${me() !== null && human() ? 'دورك' : 'دور ' + nameOf(G.seat)}`); }
+const recKey = l => (G ? [G.type, G.size] : [pref.type, pref.size]).join('') === '81' ? l : `${G && mode ? G.type : pref.type}-${G && mode ? G.size : pref.size}-${l}`;
 function finish(r) {
-  const win = r.win, o = $('#over'), early = r.me !== win, t = win === me() ? 'فزت!' : 'فاز ' + nameOf(win), m = mode;
-  const why = early ? `أدخل ${nameOf(r.me)} السوداء ${r.foul ? 'مع خطأ' : 'قبل وقتها'}` : 'أُدخلت السوداء بعد إنهاء المجموعة'; o.hidden = false;
-  o.innerHTML = `<h1>${t}</h1><p>${early && r.me === me() ? `أدخلت السوداء ${r.foul ? 'مع خطأ' : 'قبل وقتها'}` : why}</p><div class="g g2"><button class="btn go" id="again">مرة أخرى</button><button class="btn" id="back">قائمة اللعبة</button></div>`;
+  const win = r.win, o = $('#over'), own = mine(r.me), t = mine(win) ? (G.size === 2 ? 'فزتما!' : 'فزت!') : 'فاز ' + team(win), m = mode;
+  const why = r.three ? (own && G.size === 1 ? 'ارتكبت' : `${G.size === 2 ? 'ارتكب فريق' : 'ارتكب'} ${team(r.me)}`) + ' ثلاثة أخطاء متتالية' : win === r.me ? (G.type === 9 ? 'دخلت الكرة 9 بضربة صحيحة' : 'أُدخلت السوداء بعد إنهاء المجموعة') : (own && G.size === 1 ? 'أدخلت' : `${G.size === 2 ? 'أدخل فريق' : 'أدخل'} ${team(r.me)}`) + ' السوداء ' + (r.foul ? 'مع خطأ' : r.pocket ? 'في جيب غير الذي حُدد' : 'قبل وقتها'); o.hidden = false; $('#ask').hidden = true;
+  o.innerHTML = `<h1>${esc(t)}</h1><p>${esc(why)}</p><div class="g g2"><button class="btn go" id="again">مرة أخرى</button><button class="btn" id="back">قائمة اللعبة</button></div>`;
   if (m === 'net') return N.overButtons();
   $('#again').onclick = () => start(m, level, 1 - starter); $('#back').onclick = () => { mode = null; menu(); };
 }
 
 /* ---------- over the network: the host's device keeps the true table; both devices play the same shot ---------- */
-const NET = { game: 'billiard', title: 'بلياردو', min: 2, max: 2, accent: 'var(--gold)', onAccent: '#141414', note: 'لاعبان، كل واحد من جواله. افتح غرفة وأرسل الرابط إلى صديقك، أو ادخل برمز.', ready: () => 'اكتمل اللاعبان. ضربة البداية للمضيف.', start: netStart, back: () => menu() };
+const NET = { game: 'billiard', title: 'بلياردو', min: 2, get max() { return pref.size * 2; }, accent: 'var(--gold)', onAccent: '#141414', get note() { return `كل لاعب من جواله. من يفتح الغرفة يختار اللعبة من القائمة، والمختار الآن: ${pref.type} كرات، ${pref.size === 2 ? '2 ضد 2' : '1 ضد 1'}.`; }, ready: n => pref.size === 1 ? 'اكتمل اللاعبان. ضربة البداية للمضيف.' : `الأول والثالث فريق، والثاني والرابع فريق.${n < 4 ? ' والكمبيوتر يكمل المقاعد الخالية.' : ''}`, start: netStart, back: () => menu() };
 function netStart(net) {
-  const seat = net.isHost ? 0 : 1, host = net.isHost ? new Host(0) : null, line = [], want = new Set(); let shown = 0, seen = 0, view = null, sent = null, sentT = 0, aimT = 0, last = '', far = null, over = false;
-  const send = v => { for (const p of net.players) net.show(p.id, v); };
-  N = { seat, names: net.players.map(p => p.name),
-    fire(p, top, side) { const d = dir(); sent = { k: 'shot', n: shown, x: B[0].x, z: B[0].z, dx: d.x, dz: d.z, sp: speedOf(p), side, top }; hit = { from: p, side, top }; state = 'sent'; sentT = 0; $('#spinBox').hidden = true; hud(); net.toHost(sent); },
+  const seat = Math.max(0, net.players.findIndex(p => p.id === net.me)), host = net.isHost ? new Host(0, { ...pref }) : null, bots = new Set(), size = () => (view ? view.game.size : pref.size) * 2, line = [], want = new Set(); let shown = 0, seen = 0, view = null, sent = null, sentT = 0, aimT = 0, idle = 0, last = '', far = null, over = false;
+  const extra = () => ({ names: N.names, cues: N.cues }), send = v => { if (v) { Object.assign(v, extra()); for (const [i, p] of net.players.entries()) if (!bots.has(i)) net.show(p.id, v); } };
+  N = { seat, names: Array.from({ length: 4 }, (_, i) => net.players[i] ? net.players[i].name : 'الكمبيوتر'), cues: ['q1', 'q2', 'q3', 'q4'],
+    bot: s => !!host && bots.has(s),
+    botShot(s) { const v = host.shot(G.seat, { ...s, n: shown, x: B[0].x, z: B[0].z }); if (v) { hit = { from: power }; send(v); } else { state = 'aim'; cpu = { it: think(G, B, level), t: 0 }; } },
+    choose(o) { state = 'wait'; $('#ask').hidden = true; if (bots.has(G.seat) && host) send(host.choose(G.seat, { n: shown, o })); else net.toHost({ k: 'choose', n: shown, o }); },
+    fire(p, top, side, o) { const d = dir(); sent = { k: 'shot', ...o, n: shown, x: B[0].x, z: B[0].z, dx: d.x, dz: d.z, sp: speedOf(p), side, top }; hit = { from: p, side, top, ...o }; state = 'sent'; sentT = 0; $('#spinBox').hidden = true; hud(); net.toHost(sent); },
     settle() { B = unpack(view.after); Object.assign(G, view.game); shown = view.n; return view.r; },
-    quit() { bye(); }, 
-    overButtons() { const a = $('#again'); $('#back').textContent = 'اخرج من الغرفة'; $('#back').onclick = bye; a.onclick = () => { a.disabled = true; a.textContent = 'ننتظر خصمك…'; net.toHost({ k: 'again' }); }; },
+    cueNow() { N.cues[seat] = myCue; if (seat) net.toHost({ k: 'cue', c: myCue }); },
+    quit() { bye(); },
+    overButtons() { const a = $('#again'); $('#back').textContent = 'اخرج من الغرفة'; $('#back').onclick = bye; a.onclick = () => { a.disabled = true; a.textContent = size() > 2 ? 'ننتظر البقية…' : 'ننتظر خصمك…'; net.toHost({ k: 'again' }); }; },
     tick(dt) {
       if (over) return;
-      if ((state === 'aim' || state === 'sent' || state === 'over' || state === 'wait') && line.length) take(line.shift());
+      if ((state === 'aim' || state === 'sent' || state === 'over' || state === 'wait' || state === 'ask') && line.length) take(line.shift());
       if (state === 'sent') { sentT += dt; if (sentT > 3) { sentT = 0; net.toHost(sent); } }   // the answer got lost on the way: ask again
+      if (host && G.clock && state === 'aim' && !cpu && !line.length) { idle += dt; if (idle > G.clock + 2.5) { idle = 0; send(host.late()); } } else idle = 0;
       if (state !== 'aim') return;
-      if (human()) { aimT += dt; if (aimT > .12) { aimT = 0; const a = [shown, +ang.toFixed(4), +power.toFixed(2), +B[0].x.toFixed(4), +B[0].z.toFixed(4), +spin.x.toFixed(2), +spin.y.toFixed(2)], s = a.join(); if (s !== last) { last = s; seat ? net.toHost({ k: 'aim', a }) : net.all({ k: 'aim', a }); } } }
-      else if (far && far[0] === shown) { const f = Math.min(1, dt * 12); ang += Math.atan2(Math.sin(far[1] - ang), Math.cos(far[1] - ang)) * f; power += (far[2] - power) * f; if (G.hand) { B[0].x += (far[3] - B[0].x) * f; B[0].z += (far[4] - B[0].z) * f; setBall(B[0]); } spin = { x: far[5], y: far[6] }; }
+      if (human()) { aimT += dt; if (aimT > .12) { aimT = 0; const a = [shown, +ang.toFixed(4), +power.toFixed(2), +B[0].x.toFixed(4), +B[0].z.toFixed(4), +spin.x.toFixed(2), +spin.y.toFixed(2), pocketNow() ?? -1], s = a.join(); if (s !== last) { last = s; seat ? net.toHost({ k: 'aim', a }) : net.all({ k: 'aim', a }); } } }
+      else if (far && far[0] === shown) { const f = Math.min(1, dt * 12); ang += Math.atan2(Math.sin(far[1] - ang), Math.cos(far[1] - ang)) * f; power += (far[2] - power) * f; if (G.hand) { B[0].x += (far[3] - B[0].x) * f; B[0].z += (far[4] - B[0].z) * f; setBall(B[0]); } spin = { x: far[5], y: far[6] }; called = far[7] < 0 ? null : far[7]; }
     } };
   const goneText = 'خرج خصمك من اللعبة.';
+  /* a player left: with two teams of two the computer takes the seat */
+  function gone(s) { if (over || !host || s < 0 || bots.has(s)) return; if (host.G.size < 2) return stop(goneText); bots.add(s); say(N.names[s] + ' خرج، والكمبيوتر يلعب مكانه', '', 4000); N.names[s] = 'الكمبيوتر'; want.delete(s); if (host.G.winner !== null) rematch(); else if (state === 'aim' && G.seat === s) cpu = { it: think(G, B, level), t: 0 }; else if (state === 'ask' && G.seat === s) ask(); hud(); }
+  function rematch() { if ([0, 1, 2, 3].slice(0, host.G.size * 2).every(s => bots.has(s) || want.has(s))) { want.clear(); send(host.fresh(1 - host.first)); return true; } }
   function stop(t) { if (over) return; over = true; net.leave(); N.quit = () => { mode = null; menu(); }; state = 'over'; const o = $('#over'); o.hidden = false; o.innerHTML = `<h1>انتهت اللعبة</h1><p>${t}</p><div class="g"><button class="btn go" id="back">قائمة اللعبة</button></div>`; $('#back').onclick = () => { mode = null; menu(); }; }
   function bye() { over = true; seat ? net.toHost({ k: 'bye' }) : net.all({ k: 'bye' }); setTimeout(() => net.leave(), 150); mode = null; menu(); }
   /* a message from the host: play the shot when it is the next one, otherwise go straight to the table as it is now */
   function take(v) {
-    view = v; sent = null; const next = shown && v.shot && v.n === shown + 1 && !line.length;
-    if (!next) { const fresh = !v.shot; B = unpack(v.after); G = Object.assign(new Game(), v.game); shown = v.n; falling = []; ev = []; freshLook(); if (fresh) { want.clear(); $('#over').hidden = true; $('#spinBox').hidden = true; } if (G.winner !== null) { state = 'over'; hud(); return finish(v.r); } turn(); if (fresh) say(human() ? 'ضربة البداية لك' : 'ضربة البداية: ' + nameOf(G.turn)); return; }
-    B = unpack(v.before); sync(); legal = G.legal(B); ang = Math.atan2(v.shot.dx, -v.shot.dz); const p = v.by === seat ? hit.from : Math.max(.12, Math.pow(Math.max(0, (v.shot.sp - .3) / (VMAX - .3)), 1 / 1.5)); state = 'aim'; shoot(p, v.shot.top, v.shot.side, v.shot.sp); hit.d = v.shot; power = 0; showPower();
+    view = v; sent = null; if (v.names) { N.names = v.names; N.cues = v.cues; } const next = shown && v.shot && v.n === shown + 1 && !line.length;
+    if (shown && v.note && v.n === shown + 1) {   // no shot: a choice, or the time is over
+      const who = N.names[v.by]; G = Object.assign(new Game(), v.game); shown = v.n; if (v.note === 'time') { B = unpack(v.after); $('#spinBox').hidden = true; return judged(v.r); }
+      return chosen(unpack(v.after), v.o, who);
+    }
+    if (!next) { const fresh = !v.shot && !v.note; B = unpack(v.after); G = Object.assign(new Game(), v.game); shown = v.n; falling = []; ev = []; freshLook(); if (fresh) { want.clear(); $('#over').hidden = true; $('#spinBox').hidden = true; } if (G.winner !== null) { state = 'over'; hud(); return finish(v.r); } if (G.ask) return ask(); turn(); if (fresh) say(opener()); return; }
+    B = unpack(v.before); sync(); legal = G.legal(B); ang = Math.atan2(v.shot.dx, -v.shot.dz); const p = v.by === seat && hit ? hit.from : Math.max(.12, Math.pow(Math.max(0, (v.shot.sp - .3) / (VMAX - .3)), 1 / 1.5)); cpu = null; state = 'aim'; shoot(p, v.shot.top, v.shot.side, v.shot.sp, { push: v.shot.push, pocket: v.shot.pocket }); hit.d = v.shot; power = 0; showPower();
   }
-  const onAim = a => { if (Array.isArray(a) && a.length === 7 && a.every(Number.isFinite)) far = a; };
+  const onAim = a => { if (Array.isArray(a) && a.length === 8 && a.every(Number.isFinite)) far = a; };
   net.onView(v => { if (v.n > seen) { seen = v.n; line.push(v); } else if (state === 'sent' && v.n === shown) { state = 'aim'; hud(); } });
-  net.onEvent(v => { if (v.k === 'aim') onAim(v.a); else if (v.k === 'bye') stop(goneText); else if (v.k === 'again' && !$('#over').hidden && state === 'over' && !$('#again')?.disabled) say('خصمك يريد مباراة أخرى', 'good', 5000); });
-  net.onEnd(stop);
+  net.onEvent(v => { if (v.k === 'aim') { if (v.s !== seat) onAim(v.a); } else if (v.k === 'bye') stop(goneText); else if (v.k === 'again' && !$('#over').hidden && state === 'over' && !$('#again')?.disabled) say(size() > 2 ? 'هناك من يريد مباراة أخرى' : 'خصمك يريد مباراة أخرى', 'good', 5000); });
+  net.onEnd(stop); if (seat) net.toHost({ k: 'cue', c: myCue }); else N.cues[0] = myCue;
   if (host) {
     net.onAction((a, id) => {
       const s = net.players.findIndex(p => p.id === id); if (s < 0 || !a) return;
-      if (a.k === 'aim' && s === 1) onAim(a.a); else if (a.k === 'bye') stop(goneText);
+      if (a.k === 'aim' && s === G.seat && s) { onAim(a.a); if (net.players.length > 2) net.all({ k: 'aim', a: a.a, s }); } else if (a.k === 'bye') gone(s);
+      else if (a.k === 'cue') { N.cues[s] = cueOf(a.c); if (state === 'aim') dress(cueAt(G.seat)); }
+      else if (a.k === 'choose') send(host.choose(s, a));
       else if (a.k === 'shot') { const v = host.shot(s, a); if (v) send(v); else net.show(id, host.view); }
-      else if (a.k === 'again' && host.G.winner !== null) { want.add(s); if (want.size > 1) { want.clear(); send(host.fresh(1 - host.first)); } else if (s === 0) net.all({ k: 'again' }); else say('خصمك يريد مباراة أخرى', 'good', 5000); }
-    }).onDrop(() => stop(goneText));
+      else if (a.k === 'again' && host.G.winner !== null) { want.add(s); if (rematch()) return; if (s === 0 || size() > 2) net.all({ k: 'again' }); if (s) say(size() > 2 ? 'هناك من يريد مباراة أخرى' : 'خصمك يريد مباراة أخرى', 'good', 5000); }
+    }).onDrop(id => gone(net.players.findIndex(p => p.id === id)));
+    for (let i = net.players.length; i < pref.size * 2; i++) bots.add(i);
   }
-  mode = 'net'; G = new Game(0); B = rack(); state = 'wait'; freshLook(); $('#over').hidden = true; if (host) send(host.view); hud();
+  mode = 'net'; level = 2; G = new Game(0, host ? pref : {}); B = rack(Math.random, G.type); state = 'wait'; freshLook(); $('#over').hidden = true; if (host) send(host.view); hud();
 }
 
 /* ---------- menus ---------- */
 const LV = { 1: 'سهل', 2: 'متوسط', 3: 'صعب' };
+const seg = (k, l) => `<div class="seg">${l.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`, rk = l => pref.type === 8 && pref.size === 1 ? l : `${pref.type}-${pref.size}-${l}`;
 function menu() {
   const o = $('#over'), rec = store.get('cpu', {}), on = mode && state !== 'over'; o.hidden = false; $('#spinBox').hidden = true;
-  o.innerHTML = `<h1>بلياردو</h1>${on ? '<div class="g"><button class="btn go" id="cont">متابعة اللعب</button></div>' : '<p>أدخل كرات مجموعتك السبع، ثم السوداء في الأخير.</p>'}
-  ${mode === 'net' ? '' : `<div class="g"><button class="btn${on ? '' : ' go'}" id="net">العب عبر الشبكة<small>كل لاعب يلعب من جواله</small></button></div>
-  <h2>ضد الكمبيوتر</h2><div class="g g3">${[1, 2, 3].map(l => `<button class="btn" data-l="${l}">${LV[l]}<small>${rec[l] ? `فزت ${rec[l][0]} من ${rec[l][1]}` : 'لم تلعب بعد'}</small></button>`).join('')}</div>
-  <h2>على هذا الجهاز</h2><div class="g g2"><button class="btn" data-m="two">لاعبان</button><button class="btn" data-m="free">تمرين حر</button></div>`}
-  <h2>الإعدادات</h2><div class="g g2"><button class="btn" id="gd"></button><button class="btn" id="sd"></button></div><div class="g"><button class="btn" id="how">كيف ألعب</button>${mode === 'net' ? '<button class="btn" id="quit">اخرج من الغرفة</button>' : ''}</div>`;
-  const lab = () => { $('#gd').textContent = 'خط التصويب: ' + (guide === 'long' ? 'كامل' : 'قصير'); $('#sd').textContent = 'الصوت: ' + (sound ? 'يعمل' : 'مغلق'); }; lab();
-  $('#gd').onclick = () => { store.set('guide', guide = guide === 'long' ? 'short' : 'long'); lab(); }; $('#sd').onclick = () => { store.set('sound', sound = !sound); lab(); }; $('#how').onclick = how; if ($('#net')) $('#net').onclick = () => PIFOnline.open(NET); if ($('#quit')) $('#quit').onclick = () => N.quit();
+  o.innerHTML = `<h1>بلياردو</h1>${on ? '<div class="g"><button class="btn go" id="cont">متابعة اللعب</button></div>' : `<p>${pref.type === 9 ? 'اضرب أصغر رقم أولًا، ومن يُدخل الكرة 9 يفز.' : 'أدخل كرات مجموعتك السبع، ثم السوداء في الأخير.'}</p>`}
+  ${mode === 'net' ? '' : seg('type', [[8, '8 كرات'], [9, '9 كرات']]) + seg('size', [[1, '1 ضد 1'], [2, '2 ضد 2']]) + `<div class="g"><button class="btn${on ? '' : ' go'}" id="net">العب عبر الشبكة<small>كل لاعب يلعب من جواله</small></button></div>
+  <h2>ضد الكمبيوتر</h2><div class="g g3">${[1, 2, 3].map(l => `<button class="btn" data-l="${l}">${LV[l]}<small>${rec[rk(l)] ? `فزت ${rec[rk(l)][0]} من ${rec[rk(l)][1]}` : 'لم تلعب بعد'}</small></button>`).join('')}</div>
+  <h2>على هذا الجهاز</h2><div class="g g2"><button class="btn" data-m="two">${pref.size === 2 ? '4 لاعبين' : 'لاعبان'}</button><button class="btn" data-m="free">تمرين حر</button></div>`}
+  <h2>الإعدادات</h2><div class="g g2"><button class="btn" id="gd"></button><button class="btn" id="sd"></button>${mode === 'net' ? '' : '<button class="btn" id="cl"></button><button class="btn" id="tm"></button>'}</div><div class="g"><button class="btn" id="cu">العصا: ${CUES[myCue].name}</button><button class="btn" id="how">كيف ألعب</button>${mode === 'net' ? '<button class="btn" id="quit">اخرج من الغرفة</button>' : ''}</div>`;
+  const lab = () => { $('#gd').textContent = 'خط التصويب: ' + (guide === 'long' ? 'كامل' : 'قصير'); $('#sd').textContent = 'الصوت: ' + (sound ? 'يعمل' : 'مغلق'); if ($('#cl')) { $('#cl').textContent = 'تحديد جيب السوداء: ' + (pref.call ? 'نعم' : 'لا'); $('#tm').textContent = 'وقت الضربة: ' + (pref.clock ? pref.clock + ' ثانية' : 'بلا حد'); } }; lab();
+  $('#gd').onclick = () => { store.set('guide', guide = guide === 'long' ? 'short' : 'long'); lab(); }; $('#sd').onclick = () => { store.set('sound', sound = !sound); lab(); }; $('#how').onclick = how; $('#cu').onclick = cueList; if ($('#cl')) { $('#cl').onclick = () => { keep('call', !pref.call); lab(); }; $('#tm').onclick = () => { keep('clock', { 0: 30, 30: 60, 60: 0 }[pref.clock] ?? 0); lab(); }; }
+  o.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { keep(b.dataset.k, +b.dataset.v); const y = o.scrollTop; menu(); o.scrollTop = y; }); if ($('#net')) $('#net').onclick = () => PIFOnline.open(NET); if ($('#quit')) $('#quit').onclick = () => N.quit();
   o.querySelectorAll('[data-l]').forEach(b => b.onclick = () => start('cpu', +b.dataset.l)); o.querySelectorAll('[data-m]').forEach(b => b.onclick = () => start(b.dataset.m)); if (on) $('#cont').onclick = () => o.hidden = true;
+}
+/* the cues: the level comes from the account on the server, which also keeps the choice */
+const acct = () => { try { return GameNet.signedIn(location.origin); } catch (e) { return null; } };
+{ const a = acct(); if (a) a.profile().then(p => { myLvl = p.lvl; myCue = cueOf(p.cue || myCue); if (CUES[myCue].lvl > myLvl) myCue = 'q1'; store.set('cue', myCue); if (mode && state === 'aim') dress(cueAt(G.seat)); const c = $('#cu'); if (c) c.textContent = 'العصا: ' + CUES[myCue].name; }).catch(() => {}); else myCue = 'q1'; }
+function cueList() {
+  const o = $('#over'), a = acct(); o.innerHTML = `<h1>العصا</h1><p>${a ? `أنت في المستوى ${myLvl}. تُفتح عصا جديدة كلما ارتفع مستواك، والفرق في الشكل فقط.` : 'سجّل دخولك في الصفحة الرئيسية لتفتح العصي بحسب مستواك.'}</p><div class="cues">${Object.entries(CUES).map(([id, c]) => `<button class="btn${id === myCue ? ' sel' : ''}" data-c="${id}" ${c.lvl > myLvl ? 'disabled' : ''}><span>${c.name}<small>${id === myCue ? 'عصاك الآن' : c.lvl > myLvl ? 'تُفتح في المستوى ' + c.lvl : ''}</small></span></button>`).join('')}</div><div class="g"><button class="btn go" id="bk">رجوع</button></div>`;
+  o.querySelectorAll('[data-c]').forEach(b => { b.append(cueIcon(b.dataset.c)); b.onclick = () => { myCue = b.dataset.c; store.set('cue', myCue); if (a) a.setProfile({ cue: myCue }).catch(() => {}); if (mode === 'net') N.cueNow(); if (mode && state === 'aim') dress(cueAt(G.seat)); const y = o.scrollTop; cueList(); o.scrollTop = y; }; }); $('#bk').onclick = menu; o.scrollTop = 0;
 }
 function how() {
   $('#over').innerHTML = `<h1>كيف ألعب</h1><ul><li>اسحب على الطاولة لتدوير العصا، أو المس كرة للتصويب نحوها.</li><li>الشريط الأيمن للضبط الدقيق.</li><li>اسحب «القوة» إلى الأسفل ثم أفلت لتضرب. وإن أعدتها إلى الأعلى أُلغيت الضربة.</li><li>«الدوران» يحدد موضع ضرب البيضاء: الأعلى يجعلها تتقدم، والأسفل يعيدها، والجانب يغيّر ارتدادها.</li></ul>
-  <h2>القوانين</h2><ul><li>أول كرة تدخل بعد ضربة البداية تحدد مجموعتك: السادة أو المخططة.</li><li>يستمر دورك ما دمت تُدخل من كراتك.</li><li>من الأخطاء: سقوط البيضاء، أو لمس كرة ليست لك أولًا، أو ألا تلمس أي كرة الحافة بعد الضربة. عندها يضع خصمك البيضاء حيث يريد.</li><li>من أدخل السوداء قبل إنهاء مجموعته، أو أدخلها مع خطأ، خسر.</li></ul><div class="g"><button class="btn go" id="bk">رجوع</button></div>`; $('#bk').onclick = menu;
+  <h2>قوانين 8 كرات</h2><ul><li>أول كرة تدخل بعد ضربة البداية تحدد مجموعتك: السادة أو المخططة.</li><li>يستمر دورك ما دمت تُدخل من كراتك.</li><li>عند السوداء تحدد الجيب: المس الجيب الذي تريده، وإلا اختير الجيب الذي تصوّب إليه.</li><li>من أدخل السوداء قبل إنهاء مجموعته، أو مع خطأ، أو في جيب آخر، خسر.</li><li>إذا دخلت السوداء في ضربة البداية عادت إلى الطاولة، ولصاحب الضربة أن يلعب أو يبدأ من جديد.</li></ul>
+  <h2>قوانين 9 كرات</h2><ul><li>تلمس البيضاء أصغر رقم على الطاولة أولًا، ثم تُحسب أي كرة تدخل.</li><li>من أدخل الكرة 9 بضربة صحيحة فاز، ولو في ضربة البداية.</li><li>بعد ضربة البداية مباشرة يجوز لعب «ضربة حرة»: لا يُشترط فيها لمس كرة، ثم يختار الخصم من يلعب بعدها.</li><li>ثلاثة أخطاء متتالية تعني الخسارة.</li></ul>
+  <h2>الأخطاء</h2><ul><li>سقوط البيضاء في جيب.</li><li>ألا تلمس البيضاء أي كرة.</li><li>أن تلمس أولًا كرة لا يحق لك لمسها.</li><li>ألا تدخل كرة ولا تلمس أي كرة الحافة بعد اللمس. والكرة الملاصقة للحافة لا تُحسب إن ضُغطت عليها فقط.</li><li>أن تلمس كرة خلف الخط والبيضاء في يدك خلفه، قبل أن تتجاوزه.</li><li>انتهاء وقت الضربة، إن حُدد وقت.</li><li>بعد الخطأ يضع الخصم البيضاء حيث يريد. وفي ضربة البداية في لعبة 8 كرات يضعها خلف الخط.</li><li>ضربة البداية الصحيحة تُدخل كرة، أو تجعل أربع كرات تلمس الحافة. وإلا اختار الخصم: يلعب أو تُرصّ الكرات من جديد.</li></ul>
+  <h2>2 ضد 2</h2><ul><li>يتناوب الشريكان: ضربة لك ثم ضربة لشريكك، ولو استمر دور فريقكما.</li></ul><div class="g"><button class="btn go" id="bk">رجوع</button></div>`; $('#bk').onclick = menu;
 }
 $('#menu').onclick = () => { if ($('#over').hidden) menu(); else if (mode && state !== 'over') $('#over').hidden = true; };
 
@@ -310,7 +374,7 @@ cv.addEventListener('pointermove', e => {
   if (view === 'cue') { ang += (e.clientX - drag.x) * .0035; drag.x = e.clientX; return; }
   if (!p || Math.hypot(p.x - B[0].x, p.z - B[0].z) < .04) return; const a = angTo(p); let d = a - drag.a; if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; ang += d; drag.a = a;
 });
-cv.addEventListener('pointerup', () => { if (drag && !drag.moved && !drag.carry && canAim()) { const p = drag.p, b = B.find(b => b.on && b.id && Math.hypot(b.x - p.x, b.z - p.z) < R * 1.7), q = b || p; if (Math.hypot(q.x - B[0].x, q.z - B[0].z) > .04) ang = angTo(q); } drag = null; });
+cv.addEventListener('pointerup', () => { if (drag && !drag.moved && !drag.carry && canAim()) { const p = drag.p, i = calling() ? POCKETS.findIndex(h => Math.hypot(h.x - p.x, h.z - p.z) < .13) : -1; if (i >= 0) { called = i; drag = null; return; } const b = B.find(b => b.on && b.id && Math.hypot(b.x - p.x, b.z - p.z) < R * 1.7), q = b || p; if (Math.hypot(q.x - B[0].x, q.z - B[0].z) > .04) ang = angTo(q); } drag = null; });
 cv.addEventListener('pointercancel', () => drag = null);
 function carry(x, z) { x = Math.max(-HW + R, Math.min(HW - R, x)); z = Math.max(G.hand === 'head' ? HL / 2 : -HL + R, Math.min(HL - R, z)); if (G.canPlace(B, x, z)) { B[0].x = x; B[0].z = z; setBall(B[0]); } }
 function slide(el, down, move, up) { let on = null; el.addEventListener('pointerdown', e => { if (!canAim()) return; on = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (_) {} down && down(); e.preventDefault(); }); el.addEventListener('pointermove', e => { if (on !== null) move(e.clientY - on, e.clientY); }); const end = ok => () => { if (on !== null) { on = null; up && up(ok); } }; el.addEventListener('pointerup', end(true)); el.addEventListener('pointercancel', end(false)); }
@@ -322,6 +386,7 @@ addEventListener('keydown', e => {
   if (!canAim() || !$('#over').hidden) return; const s = e.shiftKey ? .001 : .012;
   if (e.key === 'ArrowLeft') ang -= s; else if (e.key === 'ArrowRight') ang += s; else if (e.key === 'ArrowDown') { power = Math.min(1, power + .04); showPower(); } else if (e.key === 'ArrowUp') { power = Math.max(0, power - .04); showPower(); } else if (e.key === 'Enter' && !e.target.closest('button')) fire(); else return; e.preventDefault();
 });
+$('#push').onclick = () => { pushing = !pushing; hud(); if (pushing) say('ضربة حرة: اضرب حيث تشاء، ثم يختار خصمك من يلعب بعدها', '', 4000); };
 $('#view').onclick = () => { store.set('view', view = view === 'top' ? 'cue' : 'top'); hud(); };
 $('#spinB').onclick = () => { if (canAim()) $('#spinBox').hidden = !$('#spinBox').hidden; };
 $('#spin0').onclick = () => { spin = { x: 0, y: 0 }; hud(); }; $('#spinOk').onclick = () => $('#spinBox').hidden = true;
@@ -364,7 +429,7 @@ function cam(dt) {
   camera.updateProjectionMatrix();
 }
 function drawAim() {
-  const show = (state === 'aim' || state === 'swing' || state === 'sent') && !!mode && B[0].on, c = B[0], d = dir(); stick.visible = show; const line = show && state === 'aim' && human(); bars.forEach(b => b.visible = line); ghost.visible = line; if (!line || guide !== 'long') trail.forEach(b => b.visible = false); handRing.visible = line && !!G.hand;
+  const show = (state === 'aim' || state === 'swing' || state === 'sent') && !!mode && B[0].on, c = B[0], d = dir(); stick.visible = show; const line = show && state === 'aim' && human(); bars.forEach(b => b.visible = line); ghost.visible = line; if (!line || guide !== 'long') trail.forEach(b => b.visible = false); handRing.visible = line && !!G.hand; holeRing.visible = false;
   if (!show) return;
   if (handRing.visible) { handRing.position.x = c.x; handRing.position.z = c.z; }
   // the stick rises over the wood when the ball is near a cushion
@@ -372,12 +437,15 @@ function drawAim() {
   const s = state !== 'aim' ? hit : { side: spin.x, top: spin.y }, pull = R + .012 + (state === 'swing' ? hit.pull : state === 'sent' ? hit.from * .26 : power * .26), rx = -d.z, rz = d.x, ct = Math.cos(tilt), st = Math.sin(tilt);
   stick.position.set(c.x - d.x * pull * ct - rx * -s.side * R, R + s.top * R + pull * st, c.z - d.z * pull * ct - rz * -s.side * R);
   stick.quaternion.setFromUnitVectors(ax.set(0, 1, 0), look.set(d.x * ct, -st, d.z * ct));
-  if (!line) return;
-  const h = cast(B, c.x, c.z, d.x, d.z), long = guide === 'long', t = long ? h.t : Math.min(h.t, .4), ok = !h.pot && (!h.ball || legal.includes(h.ball.id)); bar(bars[0], c.x + d.x * R, c.z + d.z * R, c.x + d.x * Math.max(R, t - R), c.z + d.z * Math.max(R, t - R));
-  bars[2].visible = false; bars[1].visible = ghost.visible = long; if (!long) return;
+  if (!line) { const i = state === 'aim' ? called : hit && hit.pocket; if (calling() && i != null) { holeRing.visible = true; holeRing.position.x = POCKETS[i].x; holeRing.position.z = POCKETS[i].z; } return; }
+  const hole = i => { if (i === null || i === undefined || i < 0) return; const p = POCKETS[i]; holeRing.visible = true; holeRing.position.x = p.x; holeRing.position.z = p.z; };
+  if (calling()) hole(pocketNow());
+  const h = cast(B, c.x, c.z, d.x, d.z), long = guide === 'long', t = long ? h.t : Math.min(h.t, .4), ok = !h.pot && (!h.ball || pushing || legal.includes(h.ball.id)); bar(bars[0], c.x + d.x * R, c.z + d.z * R, c.x + d.x * Math.max(R, t - R), c.z + d.z * Math.max(R, t - R));
+  bars[2].visible = false; bars[1].visible = ghost.visible = long; if (!long && !calling()) return;
   ghost.position.x = h.x; ghost.position.z = h.z; ghost.material.color.setHex(ok ? 0xffffff : 0xE2561B);
   // the same movement as the real shot, with the power and the spin chosen now
   const q = predict(B, h, d.x, d.z, power > .03 ? speedOf(power) : 0, spin.x, spin.y, .26), P = q.path;
+  if (calling() && q.way && h.ball && h.ball.id === 8) { let best = -2; POCKETS.forEach((p, i) => { const x = p.ax - h.ball.x, z = p.az - h.ball.z, v = (x * q.way.x + z * q.way.z) / (Math.hypot(x, z) || 1); if (v > best) { best = v; aimHole = i; } }); } if (!long) return;
   bars[1].visible = !!q.way; if (q.way) { const cos = Math.max(0, d.x * q.way.x + d.z * q.way.z), o = h.ball; bar(bars[1], o.x + q.way.x * R, o.z + q.way.z * R, o.x + q.way.x * (R + .3 * cos), o.z + q.way.z * (R + .3 * cos)); }
   trail.forEach((m, i) => { if (P[i + 1]) bar(m, ...P[i], ...P[i + 1]); else m.visible = false; });
 }
@@ -397,12 +465,15 @@ function cpuTurn(dt) {
   const s = cpu.shot; if (s.place && !cpu.placed) { if (cpu.t < .5) return; cpu.placed = true; B[0].x = s.place.x; B[0].z = s.place.z; setBall(B[0]); }
   const goal = Math.atan2(s.dx, -s.dz); if (cpu.from === undefined) { cpu.from = ang; let d = goal - ang; cpu.d = Math.atan2(Math.sin(d), Math.cos(d)); cpu.a = 0; cpu.p = Math.pow(Math.max(0, (s.sp - .3) / (VMAX - .3)), 1 / 1.5); }
   cpu.a += dt; ang = cpu.from + cpu.d * ez(Math.min(1, cpu.a / .8)); if (cpu.a > .95) power = cpu.p * ez(Math.min(1, (cpu.a - .95) / .45));
-  if (cpu.a > 1.5) { ang = goal; const p = power; power = 0; const c = s; cpu = null; shoot(p, c.top, c.side, c.sp); }
+  if (cpu.a > 1.5) { ang = goal; const p = power; power = 0; const c = s; cpu = null; const o = { push: false, pocket: G.onEight(legal) ? c.pocket : null }; if (mode === 'net') { power = p; state = 'wait'; N.botShot({ ...c, dx: s.dx, dz: s.dz, ...o }); power = 0; } else shoot(p, c.top, c.side, c.sp, o); }
 }
+function clock() { for (const p of [0, 1]) { let c = $('#p' + p + ' .clk'); if (!c) { c = document.createElement('i'); c.className = 'clk'; c.style.fontStyle = 'normal'; $('#p' + p).append(c); } const s = state === 'aim' && G.turn === p && G.clock && mode !== 'free' ? String(Math.ceil(left)) : ''; if (c.textContent !== s) c.textContent = s; c.classList.toggle('low', left < 10); } }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const paused = !$('#over').hidden && state !== 'over' && mode !== 'net'; if (mode === 'net') N.tick(dt);
   if (mode && !paused) {
     if (state === 'aim' && cpu) cpuTurn(dt);
+    else if (state === 'aim' && G.clock && mode !== 'free') { left = Math.max(0, left - dt); clock(); if (!left && mode !== 'net') { drag = null; $('#spinBox').hidden = true; judged(G.late()); } }
+    if (state === 'ask' && bot() && (askT += dt) > 1.6) { askT = -99; choose(decide(G, B)); }
     if (state === 'swing') { hit.t += dt; const k = hit.t / .09; hit.pull = Math.max(-.012, hit.from * .26 * (1 - k * k) - (k >= 1 ? .012 : 0)); if (k >= 1) go(); }
     if (state === 'run') {
       acc += dt; ev.heard ??= 0;
@@ -418,7 +489,7 @@ function frame(now) {
 }
 document.fonts?.load('800 40px Tajawal').then(() => meshes.forEach((m, i) => { if (i) { m.material.map = ballTex(i); m.material.needsUpdate = true; } })).catch(() => {});
 freshLook(); hud(); menu(); requestAnimationFrame(frame); if (window.PIFOnline && PIFOnline.fromLink(NET)) $('#over').hidden = true;
-window.POOL = { snd, get played() { return played; }, get audio() { return ac && ac.state; }, get B() { return B; }, get G() { return G; }, get state() { return state; }, get cpu() { return cpu; }, get fall() { return falling.length; }, set ang(v) { ang = v; }, get ang() { return ang; }, set power(v) { power = v; showPower(); }, start, shoot, turn, sync, scene, renderer };
+window.POOL = { snd, get played() { return played; }, get audio() { return ac && ac.state; }, get B() { return B; }, get G() { return G; }, get N() { return N; }, get left() { return left; }, set left(v) { left = v; }, choose, dress, pref, get state() { return state; }, get cpu() { return cpu; }, get fall() { return falling.length; }, set ang(v) { ang = v; }, get ang() { return ang; }, set power(v) { power = v; showPower(); }, start, shoot, turn, sync, scene, renderer };
 </script>
 </body>
 </html>

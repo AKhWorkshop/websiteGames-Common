@@ -1,7 +1,6 @@
 /* Billiards: the computer player. It tries shots on a copy of the table, scores what would happen, then plays the best one
    with a hand as steady as its level. think() is a generator: the page runs it bit by bit so nothing freezes. */
 import { R, HW, HL, POCKETS, VMAX, cloneBalls, runShot, free } from './physics.js';
-import { Game, kind } from './rules.js';
 export const LEVELS = {
   1: { hand: .02, pow: .14, tops: 3, speeds: [2.4], spins: [0], look: 0, fan: 10 },
   2: { hand: .0065, pow: .07, tops: 5, speeds: [1.7, 3], spins: [0], look: .5, fan: 26 },
@@ -17,14 +16,14 @@ export function pots(B, legal, x = B[0].x, z = B[0].z) {
   const out = [];
   for (const id of legal) {
     const o = B[id];
-    for (const p of POCKETS) {
-      const dx = p.ax - o.x, dz = p.az - o.z, d2 = Math.hypot(dx, dz) || 1e-6, ux = dx / d2, uz = dz / d2;
+    for (let i = 0; i < 6; i++) {
+      const p = POCKETS[i], dx = p.ax - o.x, dz = p.az - o.z, d2 = Math.hypot(dx, dz) || 1e-6, ux = dx / d2, uz = dz / d2;
       if (-(ux * p.nx + uz * p.nz) < (p.side ? .55 : .3)) continue;
       const gx = o.x - ux * 2 * R, gz = o.z - uz * 2 * R; if (Math.abs(gx) > HW - R + 1e-6 || Math.abs(gz) > HL - R + 1e-6) continue;
       const cx = gx - x, cz = gz - z, d1 = Math.hypot(cx, cz) || 1e-6, cos = (cx * ux + cz * uz) / d1; if (cos < .22) continue;
       if (!seg(B, o.x, o.z, p.ax, p.az, [0, id]) || !seg(B, x, z, gx, gz, [0, id])) continue;
       const tol = (p.side ? .026 : .03) / d2 * 2 * R * cos / d1;
-      out.push({ id, dx: cx / d1, dz: cz / d1, tol, cos, d: d1 / cos + d2 });
+      out.push({ id, pocket: i, dx: cx / d1, dz: cz / d1, tol, cos, d: d1 / cos + d2 });
     }
   }
   return out.sort((a, b) => b.tol - a.tol);
@@ -34,7 +33,7 @@ export const gauss = (rnd = Math.random) => Math.sqrt(-2 * Math.log(1 - rnd())) 
 const turn = (dx, dz, a) => ({ dx: dx * Math.cos(a) - dz * Math.sin(a), dz: dx * Math.sin(a) + dz * Math.cos(a) });
 
 export function* think(game, B, level, rnd = Math.random) {
-  const L = LEVELS[level], me = game.turn, legal = game.legal(B); let place = null;
+  const L = LEVELS[level], me = game.turn, legal = game.legal(B), eight = game.onEight(legal); let place = null;
   if (game.phase === 'break') {
     const x = (rnd() - .5) * .3, a = B.reduce((m, b) => b.on && b.id && b.z > m.z ? b : m, { z: -9 }), l = Math.hypot(a.x - x, a.z - HL / 2);
     place = { x, z: HL / 2 }; return finish({ dx: (a.x - x) / l, dz: (a.z - HL / 2) / l, sp: VMAX * (level === 1 ? .72 : .95), side: 0, top: 0 });
@@ -42,7 +41,7 @@ export function* think(game, B, level, rnd = Math.random) {
   if (game.hand) {   // ball in hand: the easiest place behind a pot
     let best = null;
     for (const id of legal) for (const p of POCKETS) {
-      const o = B[id], dx = p.ax - o.x, dz = p.az - o.z, d = Math.hypot(dx, dz) || 1e-6; if (-(dx * p.nx + dz * p.nz) / d < (p.side ? .6 : .35) || !seg(B, o.x, o.z, p.ax, p.az, [0, id])) continue;
+      const o = B[id], dx = p.ax - o.x, dz = p.az - o.z, d = Math.hypot(dx, dz) || 1e-6; if (game.hand === 'head' && o.z >= HL / 2 || -(dx * p.nx + dz * p.nz) / d < (p.side ? .6 : .35) || !seg(B, o.x, o.z, p.ax, p.az, [0, id])) continue;
       for (const back of [.2, .34, .5]) for (const a of [0, .3, -.3]) {
         const q = turn(-dx / d, -dz / d, a), x = o.x + q.dx * back, z = o.z + q.dz * back; if (!game.canPlace(B, x, z)) continue;
         const s = pots(B, [id], x, z)[0]; if (s && (!best || s.tol > best.tol)) best = { x, z, tol: s.tol };
@@ -51,8 +50,10 @@ export function* think(game, B, level, rnd = Math.random) {
     if (!best) for (let i = 0; i < 200 && !best; i++) { const x = (rnd() * 2 - 1) * (HW - R), z = game.hand === 'head' ? HL / 2 + rnd() * (HL / 2 - R) : (rnd() * 2 - 1) * (HL - R); if (game.canPlace(B, x, z)) best = { x, z }; }
     if (best) { place = best; B = cloneBalls(B); B[0].x = best.x; B[0].z = best.z; }
   }
-  const tryShot = s => {
-    const c = cloneBalls(B), g = Object.assign(new Game(), { turn: me, group: [...game.group], phase: 'play' }), ev = runShot(c, s.dx, s.dz, s.sp, s.side, s.top), r = g.judge(c, legal, ev);
+  const was = game.look(B), tryShot = s => {
+    const c = cloneBalls(B), g = game.copy(), ev = runShot(c, s.dx, s.dz, s.sp, s.side, s.top);
+    if (eight && s.pocket == null) s.pocket = ev.find(e => e.t === 'pot' && e.a === 8)?.p;   // names the pocket it is playing for
+    const r = g.judge(c, was, ev, s);
     if (r.win !== null) return r.win === me ? 1000 : -1000;
     if (r.foul) return -100 - 20 * (L.look ? ease(c, g.legal(c)) : 0);
     const e = L.look ? ease(c, g.legal(c)) : 0;
@@ -73,9 +74,11 @@ export function* think(game, B, level, rnd = Math.random) {
     const c = B[0];
     for (let i = 0; i < L.fan; i++) {
       const o = B[legal[i % legal.length]], direct = i < L.fan * .6, l = Math.hypot(o.x - c.x, o.z - c.z) || 1, off = direct ? Math.asin(Math.min(1, 2 * R / l)) * (rnd() * 1.9 - .95) : rnd() * 6.28;
-      const q = turn((o.x - c.x) / l, (o.z - c.z) / l, off), s = { ...q, sp: 1 + rnd() * 2.6, side: 0, top: 0 }; keep(s, tryShot(s)); yield;
+      const q = turn((o.x - c.x) / l, (o.z - c.z) / l, off), s = { ...q, sp: 1 + rnd() * 2.6, side: 0, top: 0 }, v = tryShot(s); keep(s, v); yield;
     }
   }
   return finish(best);
-  function finish(s) { const q = turn(s.dx, s.dz, gauss(rnd) * L.hand); return { place, dx: q.dx, dz: q.dz, sp: Math.min(VMAX, Math.max(.4, s.sp * (1 + gauss(rnd) * L.pow))), side: s.side, top: s.top }; }
+  function finish(s) { const q = turn(s.dx, s.dz, gauss(rnd) * L.hand); return { place, dx: q.dx, dz: q.dz, sp: Math.min(VMAX, Math.max(.4, s.sp * (1 + gauss(rnd) * L.pow))), side: s.side, top: s.top, pocket: s.pocket ?? null }; }
 }
+/* its answer to a choice */
+export const decide = (game, B) => game.ask.why === 'push' ? (ease(B, game.legal(B)) > .3 ? 'play' : 'back') : 'play';

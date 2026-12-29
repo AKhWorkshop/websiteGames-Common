@@ -181,12 +181,13 @@ function paint(now){
   const backhand=!ai&&side<0
   if(backhand){h+=.035*st;z+=.045*st}
   let [x,y,f]=project(p.x-side*across*st*(backhand?.48:1.46),z,h),r=scale*f*(ai?.128:.141)
-  if(!ai)r*=1-.13*positionFactor(p.z)
+  if(!ai)r*=(1-.13*positionFactor(p.z))*(touch&&!practice?TOUCH_SIZE:1)
   if(!ai)disk(x+8,Math.min(near-5,project(p.x,z,0)[1]-4),r*.88,r*.19,'#10277765')
   paddle(R(x),R(y),R(r),(ai?Math.PI:0)+p.angle+st*(backhand?-twist-.64:twist*side),ai?1:backhand?2:0,slicing?1-.49*st:1,ai?0:look.racket)
  }
- if(!practice)drawPad(cpu,true)
+ // the computer plays above the table's far half, so its paddle goes over the table (and behind the net)
  c.drawImage(layer,0,0)
+ if(!practice)drawPad(cpu,true)
  if(!serving&&(phase==='ready'||phase==='toss')){
   const plan=servePlan()
   const [cx,cy]=project(clamp(plan.x,-1,1),clamp(plan.depth,.5,1))
