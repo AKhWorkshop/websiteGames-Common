@@ -144,6 +144,23 @@ button,input{font:inherit;color:inherit}
 .seg .card{--cw:40px;--ch:58px;box-shadow:none}
 .seg.cards button{flex-direction:column;padding:6px 8px}
 .foot{display:flex;gap:8px;margin-top:18px}.foot .btn{flex:1}
+/* a phone held sideways: the table and the hand on the left at full height, the score, the hints and the buttons in a column on the right */
+@media (orientation:landscape) and (max-height:520px) and (min-width:540px){
+  :root{--side:clamp(190px,29vw,270px);--sl:max(12px,env(safe-area-inset-left,0px));--sr:max(12px,env(safe-area-inset-right,0px))}
+  .app{--cw:min(64px,calc((100svh - 40px)/5.4));max-width:none;padding:8px var(--sr) 8px var(--sl);display:grid;grid-template:auto 1fr auto/var(--side) minmax(0,1fr);grid-template-areas:"bar table" "panel table" "panel hand";gap:6px 12px}
+  .bar{grid-area:bar;flex-wrap:wrap;justify-content:space-between;padding-top:32px}#contract{order:3;flex:1 0 100%;margin:0;text-align:start}#contract:empty{display:none}
+  .score div{padding:2px 12px}.score b{font-size:21px;line-height:1.2}
+  .table{grid-area:table;border-radius:18px}.panel{grid-area:panel;align-content:center;min-height:0;overflow:auto}.panel .hint{text-align:center;flex-basis:100%}
+  .hand{grid-area:hand;min-height:calc(var(--ch) + 12px);padding-top:12px}
+  .panel .btn{padding:9px 16px;font-size:16px}
+  .mid{--cw:min(70px,calc((100svh - 16px - (100svh - 40px)*.27 - 46px)/2.9),calc((100vw - var(--side) - 240px)/2.6));top:50%;height:calc(var(--ch)*2 + 8px)}
+  .seat .nm{max-width:92px;box-sizing:border-box;padding:3px 10px}.seat{font-size:14px;gap:3px}
+  #s2{left:24%}#s0{left:auto;right:8px;transform:none;flex-wrap:wrap-reverse;justify-content:flex-start;max-width:34%}#s3{top:58%}#s1{top:38%}
+  .reveal{width:min(92%,430px);max-height:96%;padding:8px 12px;gap:4px 6px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}.reveal>*{grid-column:1/-1}.reveal>.cmp{grid-column:auto;gap:6px;padding:4px 8px}.reveal .cmp .who{min-width:0}.reveal .cmp .st{display:none}
+  .sheet{max-width:600px;padding:8px 18px}.sheet p{margin-bottom:2px}.sheet .btn.wide{padding:8px}.sheet table{margin-bottom:8px}.sheet th,.sheet td{padding:3px 4px}
+  .onl.onl.mnu .in{padding-block:14px;gap:8px}.onl.mnu .logo{margin-bottom:2px;gap:2px}.onl.mnu .logo>:not(h1){display:none}.onl.mnu .b{padding-block:10px}
+  html .pifbar{direction:rtl;justify-content:flex-start;padding-right:var(--sr)}html .pifbar>div{max-width:var(--side);padding-inline:0}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 

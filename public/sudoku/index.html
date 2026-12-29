@@ -6,7 +6,7 @@
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>
-<link rel="icon" type="image/svg+xml" href="../brand/games/sudoku.svg"><script src="../track.js" data-game="sudoku" data-themes="1" data-base="720"></script><title>سودوكو مرسام</title><script>if('{{SCHEME}}')document.documentElement.dataset.theme='{{SCHEME}}'</script>
+<link rel="icon" type="image/svg+xml" href="../brand/games/sudoku.svg"><script src="../track.js" data-game="sudoku" data-themes="1" data-base="790"></script><title>سودوكو مرسام</title><script>if('{{SCHEME}}')document.documentElement.dataset.theme='{{SCHEME}}'</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600&display=swap">
 <style>.home{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:8px;z-index:30;font:13px system-ui;color:inherit;text-decoration:none;opacity:.6;background:rgb(127 127 127/.18);border-radius:999px;padding:3px 10px}</style>
 <style>
@@ -77,7 +77,7 @@ select,.ghost{background:transparent;border:1px solid var(--line);border-radius:
 .tones button{width:20px;height:20px;border-radius:50%;border:2px solid var(--board);padding:0;box-shadow:0 0 0 1px var(--line)}
 .tones button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
 .boardwrap{display:flex;justify-content:center}
-#grid{direction:ltr;width:min(100%,calc(100svh - 336px),440px);min-width:260px;aspect-ratio:1;display:grid;grid-template-columns:repeat(9,1fr);
+#grid{direction:ltr;width:min(100%,calc(100svh - 360px),440px);min-width:260px;aspect-ratio:1;display:grid;grid-template-columns:repeat(9,1fr);
   background:var(--board);border:2.5px solid var(--ink);box-sizing:border-box;touch-action:none;container-type:inline-size;border-radius:3px}
 .cell{position:relative;border-right:1px solid var(--line);border-bottom:1px solid var(--line);
   display:flex;align-items:center;justify-content:center;font-size:7cqw;font-weight:400;line-height:1;box-sizing:border-box;min-width:0}
@@ -128,6 +128,17 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ring);outline-
 #sets .opt span{flex:1}#sets .opt b{display:block;font-weight:500;font-size:15px}#sets .opt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5}
 #sets .opt i{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:background .15s}#sets .opt i::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:var(--board);transition:inset-inline-start .15s}
 #sets .opt[aria-checked=true] i{background:var(--ring)}#sets .opt[aria-checked=true] i::after{inset-inline-start:21px}
+/* a phone held sideways: the board on the left at full height, everything else in a column beside it */
+@media (orientation:landscape) and (max-height:520px) and (min-width:540px){
+  :root{--sl:max(12px,env(safe-area-inset-left,0px));--sr:max(12px,env(safe-area-inset-right,0px));--bd:min(calc(100svh - 16px),56vw);--side:min(400px,calc(100vw - var(--bd) - var(--sl) - var(--sr) - 16px))}
+  .app{max-width:none;height:100svh;padding:42px var(--sr) 8px var(--sl);display:grid;grid-template:auto auto auto minmax(0,1fr)/var(--side) var(--bd);justify-content:center;gap:6px 16px}
+  .app>*{grid-column:1}.app>.boardwrap{grid-column:2;grid-row:1/5;margin-top:-34px;align-items:center}#grid{width:var(--bd);min-width:0}
+  header{flex-wrap:nowrap;gap:6px}header h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}header .ghost{padding:4px 7px;font-size:12px;white-space:nowrap}.sub{min-height:0}#msg{font-size:12px}
+  .modes button{padding:6px 0}.pad{min-height:0}#keys{grid-auto-rows:1fr}#keys button{height:auto;min-height:0;font-size:22px}.acts button{min-height:0}
+  .start .sheet{max-width:520px}.start .ic{display:none}
+  html .pifbar{direction:rtl;justify-content:center;gap:16px}html .pifbar>div{max-width:var(--side);padding-inline:0}html .pifbar::after{content:"";width:var(--bd);flex:none}
+}
+@media (orientation:landscape) and (max-height:520px) and (min-width:540px) and (max-width:700px){header h1{display:none}#timer{margin-inline-end:auto}}
 /* the site's colours (ivory paper, charcoal ink, gold) */
 :root[data-th="pif"]{--bg:#EFE6D2;--board:#FAF6EC;--ink:#141414;--muted:#5E574B;--line:#C9BC9F;--user:#6E560A;--sel:rgb(201 162 39/.30);--ring:#9C7C14;--same:rgb(201 162 39/.15);--key:#FAF6EC;--bad:#A33A2A;color-scheme:light}
 :root[data-th="pif"][data-theme="dark"]{--bg:#141414;--board:#1F1D19;--ink:#EFE6D2;--muted:#A8A08F;--line:#3E3930;--user:#E0BE4E;--sel:rgb(201 162 39/.32);--ring:#C9A227;--same:rgb(201 162 39/.16);--key:#24211C;--bad:#FF8A7A;color-scheme:dark}
