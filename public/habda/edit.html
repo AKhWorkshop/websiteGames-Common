@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="../brand/games/kalak.svg"><title>أسئلة هبدة</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+/* The admin's page for Habda's questions: read them all, edit, delete, add. The changes are kept by the server (bank.js lays them over questions.js). */
+:root{color-scheme:dark;--bg:#141414;--panel:#1F1D19;--ink:#EFE6D2;--muted:#A8A08F;--line:#3A352C;--sun:#C9A227;--pink:#D9826B;--mint:#9CC5A1}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Tajawal","Segoe UI",Tahoma,sans-serif;line-height:1.55;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+.wrap{max-width:820px;margin:0 auto;padding:16px 16px 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:24px;font-weight:800}
+header a{color:var(--muted);text-decoration:none;margin-inline-start:auto;padding:8px 0}
+.mut{color:var(--muted);font-size:14px;margin:0}
+.bar{position:sticky;top:0;background:var(--bg);padding:12px 0;z-index:3;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,textarea,select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px}
+textarea{resize:vertical;display:block}
+.row input{flex:1;min-width:150px;width:auto}
+.b{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:15px;font-weight:700;cursor:pointer;min-height:44px}
+.b.go{background:var(--sun);border-color:var(--sun);color:#141414}
+.b.sm{padding:4px 14px;font-weight:500;min-height:40px}
+.b.red{color:var(--pink)}
+.b:disabled{opacity:.45}
+:is(button,input,textarea,select,a):focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chips button{flex:none;background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer}
+.chips button[aria-pressed=true]{border-color:var(--sun);color:var(--sun)}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.qc,form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+form{border-color:var(--sun);display:flex;flex-direction:column;gap:12px}
+.qc{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start}
+.qc h2{margin:0;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.qc p{margin:0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.qc p b{color:var(--mint);font-size:16px}
+.qc .bts{grid-column:2;grid-row:1/span 5;display:flex;flex-direction:column;gap:6px}
+.tag{font-size:12px;font-weight:700;border:1px solid var(--sun);color:var(--sun);border-radius:999px;padding:1px 9px;margin-inline-start:6px;white-space:nowrap}
+.qc svg{width:66px;border-radius:4px;display:block;margin-bottom:4px}
+label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--muted)}label>*{color:var(--ink)}
+.err{color:var(--pink);font-size:14px;margin:0}
+#say{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--mint);color:#10231a;font-weight:700;border-radius:999px;padding:8px 18px;z-index:9}#say.bad{background:var(--pink);color:#2a0710}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><header><h1>أسئلة هبدة</h1><a href="../#me">→ الرئيسية</a></header>
+  <p class="mut" id="top" role="status">تُحمَّل الأسئلة…</p>
+  <div id="main" hidden>
+    <div class="bar"><div class="row"><input id="find" type="search" placeholder="ابحث" aria-label="ابحث في الأسئلة والإجابات"><button class="b go" id="addQ">+ سؤال</button><button class="b" id="addC">+ فئة</button></div>
+      <div class="chips" id="cats"></div>
+      <div class="row" id="catB" hidden><button class="b sm" id="ren">تغيير اسم الفئة</button><button class="b sm red" id="delC">حذف الفئة</button></div></div>
+    <div id="new"></div><div class="list" id="list"></div>
+  </div>
+</div>
+<div id="say" role="status" hidden></div>
+<script src="../net.js"></script><script src="questions.js"></script><script src="rules.js"></script><script src="bank.js"></script>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LISTS={capital:'عواصم',bigcity:'مدن كبيرة',country:'دول',animal:'حيوانات',organ:'أعضاء الجسم',element:'عناصر كيميائية',gas:'غازات',planet:'كواكب',color:'ألوان',scientist:'علماء',muslimsci:'علماء مسلمون',poet:'شعراء',writer:'كتّاب',saudicity:'مدن سعودية',currency:'عملات',sport:'رياضات',sea:'بحار',river:'أنهار',surah:'سور',prophet:'أنبياء',sahabi:'صحابة',food:'أطعمة',spice:'بهارات',company:'شركات',founder:'مؤسسو شركات'};
+const ERR={'question: category, text and answer':'اكتب الفئة والسؤال والإجابة.','question: the answer must be a number':'الإجابة يجب أن تكون رقمًا.','question: at least 3 fakes':'اكتب 3 إجابات خاطئة على الأقل.','admin only':'هذه الصفحة للمشرف فقط.','not signed in':'سجّل الدخول من جديد في الصفحة الرئيسية.','too big':'امتلأت مساحة الأسئلة.','category: a name':'اكتب اسم الفئة.'};
+const msg=e=>ERR[e.message]||'تعذّر الحفظ. تحقق من اتصالك وحاول مجددًا.';
+const acc=GameNet.signedIn(location.origin);
+let E={x:{},ren:{}},cat='',open=null,sayT=0;   // cat: a category, '' all, '*' changed, '-' deleted
+const own=new Map(BUILT.map(q=>[q.id,q])),gone=()=>BUILT.filter(q=>E.x[q.id]===0);
+function say(t,bad){const s=$('say');s.textContent=t;s.className=bad?'bad':'';s.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>s.hidden=true,bad?5000:2000)}
+async function put(b,done){try{E=await acc._c('/questions/habda',{method:'PUT',body:b});applyBank(E);try{localStorage.setItem(BANK_KEY,JSON.stringify({x:E.x,ren:E.ren}))}catch(e){}if(cat&&!'*-'.includes(cat)&&!CATS.includes(cat))cat=b.op==='cat'?b.to:'';if(!done)draw();say('تم الحفظ');return true}catch(e){say(msg(e),true);return false}}
+const kindTx=q=>q.k==='num'?'أرقام قريبة من الإجابة':q.k==='year'?'سنوات قريبة من الإجابة':POOL[q.k]?'من قائمة: '+(LISTS[q.k]||q.k):q.k.split('|').join('، ');
+const row=q=>q.id===open?`<div data-f="${esc(q.id)}"></div>`:`<div class="qc" data-id="${esc(q.id)}"><div>${q.flag?flagSvg(q.flag):''}<h2>${esc(q.q)}${cat==='-'?'':q.st?`<span class="tag">${q.st==='new'?'جديد':'معدّل'}</span>`:''}</h2></div><p><b>${esc(q.a)}</b>${q.alt.length?' · تُقبل أيضًا: '+esc(q.alt.join('، ')):''}</p><p>إجابات اللعبة الخاطئة: ${esc(kindTx(q))}</p>${cat&&!'*-'.includes(cat)?'':`<p>الفئة: ${esc(q.c)}</p>`}
+  <div class="bts">${cat==='-'?'<button class="b sm" data-a="back">إرجاع</button>':'<button class="b sm" data-a="edit">تعديل</button><button class="b sm red" data-a="del">حذف</button>'}</div></div>`;
+function draw(){const n=c=>Q.filter(q=>q.c===c).length,ch=Q.filter(q=>q.st).length,g=gone().length,chip=(v,t,k)=>`<button data-c="${esc(v)}" aria-pressed="${v===cat}">${esc(t)} (${k})</button>`;
+  if(cat==='*'&&!ch||cat==='-'&&!g)cat='';
+  $('top').textContent=`${Q.length} سؤالًا في ${CATS.length} فئة. كل حفظ يصل إلى اللاعبين عند فتح اللعبة من جديد.`;
+  const x=$('cats').scrollLeft;$('cats').innerHTML=chip('','الكل',Q.length)+CATS.map(c=>chip(c,c,n(c))).join('')+(ch?chip('*','المعدّلة والجديدة',ch):'')+(g?chip('-','المحذوفة',g):'');$('cats').scrollLeft=x;
+  $('catB').hidden=!cat||'*-'.includes(cat);
+  const f=norm($('find').value),l=(cat==='-'?gone():Q).filter(q=>(cat===''||cat==='-'||(cat==='*'?q.st:q.c===cat))&&(!f||[q.q,q.a,...q.alt].some(t=>norm(t).includes(f))||q.id===open));
+  $('list').innerHTML=l.map(row).join('')||'<p class="mut">لا توجد أسئلة هنا.</p>';
+  const F=$('list').querySelector('[data-f]');if(F)form(F,Q.find(q=>q.id===open),()=>{open=null;draw()})}
+/* the form of one question; q = null for a new one */
+function form(box,q,close,c0){const lines=a=>esc(a.join('\n')),k=!q?'own':q.k==='num'||q.k==='year'?q.k:POOL[q.k]?'pool:'+q.k:'own',cs=c0&&!CATS.includes(c0)?[...CATS,c0]:CATS,sel=q?q.c:c0;
+  box.innerHTML=`<form><label>الفئة<select name="c">${cs.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    ${q&&q.flag?'<p class="mut">يظهر العلم فوق السؤال. الصورة ثابتة، ويمكن تعديل النص والإجابة.</p>':''}
+    <label>السؤال<textarea name="q" rows="2" maxlength="200">${q?esc(q.q):''}</textarea></label>
+    <label>الإجابة الصحيحة<input name="a" maxlength="40" autocomplete="off" value="${q?esc(q.a):''}"></label>
+    <label>كتابات أخرى تُقبل كإجابة صحيحة (كل واحدة في سطر)<textarea name="alt" rows="2">${q?lines(q.alt):''}</textarea></label>
+    <label>الإجابات الخاطئة التي تضيفها اللعبة عند الحاجة<select name="k"><option value="own">أكتبها بنفسي</option><option value="num">أرقام قريبة من الإجابة</option><option value="year">سنوات قريبة من الإجابة</option>${Object.keys(POOL).map(p=>`<option value="pool:${p}">من قائمة جاهزة: ${LISTS[p]||p}</option>`).join('')}</select></label>
+    <label data-own>اكتب 3 على الأقل، والأفضل 6 (كل واحدة في سطر)<textarea name="f" rows="6">${q&&k==='own'?lines(q.k.split('|')):''}</textarea></label>
+    <p class="mut" data-l></p><p class="err" role="alert"></p>
+    <div class="row"><button class="b go">حفظ</button><button type="button" class="b" data-x>إلغاء</button>${q&&q.st==='edit'?'<button type="button" class="b red" data-o>إرجاع النص الأصلي</button>':''}</div></form>`;
+  const F=box.firstChild,el=F.elements,er=F.querySelector('.err'),sp=s=>s.split('\n').map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean);
+  el.k.value=k;const sh=()=>{const v=el.k.value;F.querySelector('[data-own]').hidden=v!=='own';F.querySelector('[data-l]').textContent=v.startsWith('pool:')?'القائمة: '+POOL[v.slice(5)].split('|').join('، '):''};el.k.onchange=sh;sh();
+  F.querySelector('[data-x]').onclick=close;const o=F.querySelector('[data-o]');if(o)o.onclick=()=>{open=null;put({op:'back',ids:[q.id]})};
+  F.onsubmit=async e=>{e.preventDefault();er.textContent='';const v=el.k.value,num=v==='num'||v==='year',n={c:el.c.value,q:el.q.value.replace(/\s+/g,' ').trim(),a:el.a.value.replace(/\s+/g,' ').trim(),alt:sp(el.alt.value),k:v==='own'?sp(el.f.value):v.replace('pool:','')};
+    const bad=t=>{er.textContent=t};
+    if(!n.q||!n.a)return bad('اكتب السؤال والإجابة.');
+    if(num){if(!/^\d{1,9}$/.test(digits(n.a)))return bad(ERR['question: the answer must be a number']);n.a=String(+digits(n.a))}
+    if(v==='own'){const t={k:'',a:n.a,alt:n.alt},w=n.k.find(x=>isTrue(t,x));if(w)return bad(`«${w}» مكتوبة ضمن الإجابات الخاطئة، وهي نفس الإجابة الصحيحة.`);
+      if(new Set(n.k.map(norm)).size<3)return bad('اكتب 3 إجابات خاطئة مختلفة على الأقل.')}
+    if((!q||q.q!==n.q)&&Q.some(x=>!x.flag&&(!q||x.id!==q.id)&&norm(x.q)===norm(n.q)))return bad('هذا السؤال موجود من قبل.');
+    const b=F.querySelector('.go');b.disabled=true;if(await put({op:'put',id:q?q.id:undefined,...n},true)){if(!q&&cat&&cat!==n.c)cat=n.c;close()}else b.disabled=false};
+  if(!q)el.q.focus()}
+const shut=()=>{$('new').innerHTML='';draw()};
+function add(c){open=null;draw();form($('new'),null,shut,c);$('new').scrollIntoView({block:'center'})}
+$('addQ').onclick=()=>add(cat&&!'*-'.includes(cat)?cat:CATS[0]);
+const nameOf=(t,v)=>{const s=prompt(t,v||'');return s==null?'':s.replace(/\s+/g,' ').trim().slice(0,24)};
+$('addC').onclick=()=>{const c=nameOf('اسم الفئة الجديدة. تظهر في اللعبة بعد حفظ أول سؤال فيها.');if(!c)return;if(CATS.includes(c)){cat=c;return add(c)}add(c)};
+$('ren').onclick=()=>{const from=cat,to=nameOf('الاسم الجديد للفئة',from);if(!to||to===from)return;if(CATS.includes(to)&&!confirm(`توجد فئة باسم «${to}». هل تريد دمج الفئتين؟`))return;open=null;put({op:'cat',from,to})};
+$('delC').onclick=()=>{const l=Q.filter(q=>q.c===cat);if(CATS.length<2)return say('يجب أن تبقى فئة واحدة على الأقل.',true);const w=l.filter(q=>q.st==='new').length;if(confirm(`حذف فئة «${cat}» وكل أسئلتها (${l.length})؟`+(w?` الأسئلة التي أضفتها أنت (${w}) تُحذف نهائيًا.`:'')))put({op:'del',ids:l.map(q=>q.id)})};
+$('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;open=null;draw();scrollTo(0,0)}};
+$('find').oninput=draw;
+$('list').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,q=Q.find(x=>x.id===id);
+  if(b.dataset.a==='edit'){$('new').innerHTML='';open=id;return draw()}
+  if(b.dataset.a==='back')return put({op:'back',ids:[id]});
+  if(Q.length<2)return;if(confirm(`حذف السؤال «${q.q}»؟`+(q.st==='new'?' لا يمكن إرجاعه.':' يمكنك إرجاعه من «المحذوفة».')))put({op:'del',ids:[id]})};
+(async()=>{const no=t=>{$('top').textContent=t};if(!acc)return no('سجّل الدخول بحساب المشرف في الصفحة الرئيسية أولًا.');
+  try{const i=await acc.info();if(!i.admin)return no(ERR['admin only']);E=await acc._c('/questions/habda')}catch(e){return no(e.status===401?ERR['not signed in']:'تعذّر تحميل الأسئلة. تحقق من اتصالك وحدّث الصفحة.')}
+  applyBank(E);$('main').hidden=false;draw()})();
+</script>
+</body>
+</html>

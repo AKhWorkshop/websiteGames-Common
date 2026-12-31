@@ -82,15 +82,15 @@ button.ans:disabled{opacity:.55;border-style:dashed}
 <a class="home" href="../">الرئيسية</a>
 <div class="wrap" id="app"></div>
 <script src="../net.js"></script><script src="../online.js"></script>
-<script src="questions.js"></script><script src="rules.js"></script>
+<script src="questions.js"></script><script src="rules.js"></script><script src="bank.js"></script>
 <script>
-const CATS=[...new Set(Q.map(x=>x.c))];
 const app=document.getElementById('app'),$=s=>app.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S=load();
+let S;
 function save(){try{localStorage.setItem('kalak-set2',JSON.stringify(S))}catch(e){}}
 function load(){const get=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return{}}},old=get('kalak-set'),s={names:old.names||['',''],rounds:8,cats:CATS.slice(),wt:60,pt:30,...get('kalak-set2')};
-  s.cats=s.cats.filter(c=>CATS.includes(c));if(!s.cats.length)s.cats=CATS.slice();return s}
+  /* a category added since the last visit starts chosen */
+  const old2=s.known||[...new Set(BUILT.map(q=>q.c))];s.cats=CATS.filter(c=>s.cats.includes(c)||!old2.includes(c));if(!s.cats.length)s.cats=CATS.slice();s.known=CATS.slice();return s}
 /* the line at the top: h = {r, rounds, tie, n} */
 let H=null;
 function view(html){clearInterval(TICK);app.innerHTML=`<div class="top"><span>${H?H.tie?'<b>جولة فاصلة</b>':'السؤال <b>'+(H.r+1)+'</b> من '+H.rounds:'هبدة'}</span><span class="sp">${H?'اللاعبون: '+H.n:''}</span></div><div class="fade" style="display:flex;flex-direction:column;gap:16px">${html}</div>`}
@@ -121,13 +121,13 @@ const boardHtml=b=>`<div class="board">${b.map((p,i)=>`<div class="${i===0&&p.sc
 const winTitle=b=>{const t=b.filter(p=>p.score===b[0].score);return t.length>1?'تعادل بين '+t.map(p=>esc(p.name)).join(' و'):'الفائز '+esc(t[0].name)};
 
 /* ---------- setup ---------- */
-const chips=(id,list,on)=>`<div class="chips" id="${id}">${list.map(([v,t])=>`<button data-v="${v}" aria-pressed="${on(v)}">${t}</button>`).join('')}</div>`;
+const chips=(id,list,on)=>`<div class="chips" id="${id}">${list.map(([v,t])=>`<button data-v="${esc(v)}" aria-pressed="${on(v)}">${t}</button>`).join('')}</div>`;
 function setup(){H=null;const secs=l=>l.map(n=>[n,n?n+' ث':'بلا وقت']);
   view(`<h1>هبدة</h1><div class="names" id="names"></div><button class="btn ghost" id="add">+ لاعب</button>
   <div class="set"><label><span>عدد الأسئلة</span></label>${chips('rounds',[5,8,10,15,20].map(n=>[n,n]),v=>S.rounds===v)}
   <label><span>وقت الكتابة</span></label>${chips('wt',secs([30,45,60,90,0]),v=>S.wt===v)}
   <label><span>وقت الاختيار</span></label>${chips('pt',secs([15,30,45,60,0]),v=>S.pt===v)}
-  <label><span>الفئات</span></label>${chips('cats',CATS.map(c=>[c,c]),c=>S.cats.includes(c))}</div>
+  <label><span>الفئات</span></label>${chips('cats',CATS.map(c=>[c,esc(c)]),c=>S.cats.includes(c))}</div>
   <p class="err" id="err"></p><button class="btn go" id="go">ابدأ</button><button class="btn ghost" id="mb">رجوع</button>`);
   $('#mb').onclick=kMenu;const nm=$('#names');
   const list=()=>{nm.innerHTML=S.names.map((v,i)=>`<div class="n"><input id="p${i}" maxlength="14" placeholder="لاعب ${i+1}" value="${esc(v)}"><button data-x="${i}" aria-label="احذف" ${S.names.length<3?'disabled':''}>×</button></div>`).join('');
@@ -218,7 +218,7 @@ function kDraw(v){if(!NET)return;if(v.ph!=='final')PAID=false;
   if(v.ph==='write'){writeView(v.q,'',v.left,t=>{if(!t.trim())return writeMsg('empty');$('#ok').disabled=true;send({lie:t})},t=>send({lie:t,end:1}));if(v.knew)writeMsg('true');return}
   if(v.ph==='pick')pickView(v.q,'',v.opts,v.left,(k,end)=>send({pick:k,end:end?1:0}))}
 function kQuit(){if(QUIT)QUIT();if(NET)NET.leave();NET=null;kMenu()}
-if(!PIFOnline.fromLink(KOPTS))kMenu();
+loadBank().then(()=>{S=load();if(!PIFOnline.fromLink(KOPTS))kMenu()});
 </script>
 </body>
 </html>

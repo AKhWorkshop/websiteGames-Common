@@ -10,7 +10,8 @@ const norm=s=>digits(s).trim().replace(/[ً-ْـٰ]/g,'').replace(/[أإآٱ]/g,
 function nearWord(a,b){if(a===b)return true;if(Math.min(a.length,b.length)<5||Math.abs(a.length-b.length)>1||/\d/.test(a+b))return false;
   let i=0;while(i<a.length&&a[i]===b[i])i++;let x=a.length-1,y=b.length-1;while(x>=i&&y>=i&&a[x]===b[y]){x--;y--}return x-i<1&&y-i<1}
 /* names we know are never taken for a misspelling of each other (بولندا / هولندا) */
-const KNOWN=new Set();for(const q of Q)for(const t of[q.a,...q.alt,...(POOL[q.k]||(/^(num|year)$/.test(q.k)?'':q.k)).split('|')])KNOWN.add(norm(t));
+const KNOWN=new Set();function learn(){KNOWN.clear();for(const q of Q)for(const t of[q.a,...q.alt,...(POOL[q.k]||(/^(num|year)$/.test(q.k)?'':q.k)).split('|')])KNOWN.add(norm(t))}
+learn();
 const same=(a,b)=>{a=norm(a);b=norm(b);if(a===b)return true;if(KNOWN.has(a)&&KNOWN.has(b))return false;
   const x=a.split(' '),y=b.split(' ');return x.length===y.length&&x.every((w,i)=>nearWord(w,y[i]))};
 const isNum=q=>q.k==='num'||q.k==='year';
@@ -34,7 +35,8 @@ function fakes(q,used,n){const out=[],bad=t=>isTrue(q,t)||[...used,...out].some(
     take(near.map(String));take(far.map(String));return out}
   const kind=q.k;take((POOL[kind]||kind).split('|'));
   if(out.length<n)take(Q.filter(x=>x.c===q.c&&!isNum(x)&&!POOL[x.k]).map(x=>x.a));
-  if(out.length<n)take(Q.filter(x=>!isNum(x)&&x.c===q.c).map(x=>x.a));return out}
+  if(out.length<n)take(Q.filter(x=>!isNum(x)&&x.c===q.c).map(x=>x.a));
+  if(out.length<n)take(Q.filter(x=>!isNum(x)).map(x=>x.a));return out}   // a small category of the admin's own
 
 function newGame(names,set){
   const K={p:names.map(name=>({name,score:0,out:false})),r:0,tie:0,rounds:set.rounds,cats:set.cats.slice(),turn:-1,ph:'cat'};

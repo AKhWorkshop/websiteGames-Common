@@ -291,7 +291,7 @@ html.dk{--gold-tint:color-mix(in srgb,var(--acc) 22%,var(--surface));--gold-ink:
     <div class="meTop" id="meTop"></div>
     <div class="meTabs">
       <div><h3 id="meL" data-t="acc" hidden></h3><div class="seg" role="tablist"><button role="tab" data-mt="prof" data-t="mProf"></button><button role="tab" data-mt="room"><span data-t="pfAv"></span><i class="dot" id="gDot2" hidden></i></button><button role="tab" data-mt="lvl" data-t="mLvl"></button><button role="tab" data-mt="sec" data-t="mSec"></button></div></div>
-      <div id="admTabs" hidden><h3 data-t="admT"></h3><div class="seg" role="tablist"><button role="tab" data-mt="site" data-t="mSite"></button><button role="tab" data-mt="games" data-t="gamesL"></button><button role="tab" data-mt="users" data-t="mUsers"></button></div></div>
+      <div id="admTabs" hidden><h3 data-t="admT"></h3><div class="seg" role="tablist"><button role="tab" data-mt="site" data-t="mSite"></button><button role="tab" data-mt="games" data-t="gamesL"></button><button role="tab" data-mt="users" data-t="mUsers"></button></div><a class="btn out" href="habda/edit" style="margin-top:8px" data-t="mQs"></a></div>
     </div>
     <section class="card pan" data-mp="prof">
       <div class="half"><label class="f" for="pfN"><span data-t="pfName"></span></label><div class="inR" style="margin-top:-6px"><input id="pfN" maxlength="20" dir="auto" autocomplete="nickname"><button id="pfSave" data-t="save"></button></div>
@@ -349,7 +349,7 @@ const TX={
   room:['جلسة','Session'],copy:['انسخ الرقم','Copy code'],copied:['نُسخ ✓','Copied ✓'],openGame:['افتح اللعبة','Open the game'],leave:['اخرج','Leave'],players:['الشركاء','Partners'],chat:['الدردشة','Chat'],msg:['اكتب رسالة','Write a message'],send:['أرسل','Send'],
   acc:['حسابي','My account'],oldPass:['كلمة المرور الحالية','Current password'],newPass:['كلمة المرور الجديدة','New password'],chg:['تغيير كلمة المرور','Change password'],chgOk:['تم تغيير كلمة المرور ✓','Password changed ✓'],
   user:['اسم المستخدم','Username'],save:['احفظ','Save'],lvN:['المستوى ','Level '],pts:['نقطة','points'],
-  mProf:['الملف','Profile'],mLvl:['المستوى','Level'],mSec:['الأمان','Security'],mSite:['شكل الموقع','Site look'],mUsers:['اللاعبون','Players'],
+  mProf:['الملف','Profile'],mLvl:['المستوى','Level'],mSec:['الأمان','Security'],mSite:['شكل الموقع','Site look'],mUsers:['اللاعبون','Players'],mQs:['أسئلة هبدة','Habda questions'],
   pfName:['اسمك الظاهر للآخرين','The name people see'],pfU:['اسم المستخدم: ','Your username: '],pfU2:['، تسجّل الدخول به ولا يمكن تغييره.',' · you sign in with it and it cannot change.'],pfAv:['الصور','Avatar'],
   avb:['برونزي','Bronze'],avs:['فضي','Silver'],avg:['ذهبي','Gold'],avFrom:['من المستوى ','Opens at level '],avOpen:['مفتوح لك','Open for you'],avHid:['مخفية حتى تفتح هديتها','hidden until you open its gift'],avLet:['الحرف الأول من اسمك','First letter of your name'],
   lvLeft:['يتبقى لك ','You need '],lvTo:[' نقطة للوصول إلى المستوى ',' more points for level '],lvMax:['وصلت إلى أعلى مستوى!','You reached the top level!'],lvDay:['نقاطك اليوم: ','Points today: '],lvOf:[' من ',' of '],

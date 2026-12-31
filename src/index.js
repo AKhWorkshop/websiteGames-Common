@@ -28,6 +28,8 @@
 //    POST   /auth/password         {old, pass}; old is not needed after signing in with a temporary password (auth)
 //  the account called "admin" signs in with the secret ADMIN_PASS (npx wrangler secret put ADMIN_PASS)
 //    GET    /site                  the site's look and its list of games (public)
+//    GET    /questions/habda       the admin's changes to Habda's questions: {x, ren}, see public/habda/bank.js (public)
+//    PUT    /questions/habda       {op: put | del | back | cat, ...} one change → {x, ren, id?}   (admin)
 //    GET    /profile               {user, nick, av, fr, bg, xp, lvl, into, need, today, own, gifts}                   (auth)
 //    PUT    /profile               {nick, av}: the shown name and the avatar; the username never changes  (auth)
 //    POST   /stats/win             {g, k, won} → points: g = sudoku (k = level, d = the puzzle's date) or kalak                  (auth)
@@ -113,7 +115,7 @@ export default {
 
     const [route, game, codeRaw] = url.pathname.split("/").filter(Boolean);
     if (!route) return json({ ok: true, service: "game-rooms", version: VERSION }, headers);
-    if (route === "account" || route === "save" || route === "transfer" || route === "auth" || route === "site" || route === "admin" || route === "stats" || route === "friends" || route === "profile") {
+    if (route === "account" || route === "save" || route === "transfer" || route === "auth" || route === "site" || route === "questions" || route === "admin" || route === "stats" || route === "friends" || route === "profile") {
       try { return await accountRoutes(req, env, url, route, game, headers); }
       catch (e) { return json({ error: e.message || "server error" }, headers, e.status || 500); }
     }
@@ -238,6 +240,7 @@ async function accountRoutes(req, env, url, route, sub, headers) {
     return json({ ...(await newDevice(accountStub(env, rec.a), rec.a)), user: u, admin: false, ...(rec.tmp ? { temp: true } : {}) }, headers);
   }
   if (route === "site" && M === "GET") return json(await codesStub(env).site(), headers);
+  if (route === "questions" && sub === "habda" && M === "GET") return json(await codesStub(env).bank(), headers);
   const me = await auth(req, env);
   const isAdmin = me.id === ADMIN_ID;
   if (route === "auth" && sub === "password" && M === "POST") {
@@ -253,6 +256,11 @@ async function accountRoutes(req, env, url, route, sub, headers) {
   if (route === "site" && M === "PUT") {
     if (!isAdmin) throw fail(403, "admin only");
     const b = await readJSON(req, 64 * 1024); return json(await codesStub(env).setSite(b), headers);
+  }
+  if (route === "questions" && sub === "habda" && M === "PUT") {
+    if (!isAdmin) throw fail(403, "admin only");
+    const r = await codesStub(env).setBank(await readJSON(req, 64 * 1024)); if (r.error) throw fail(400, r.error);
+    return json(r, headers);
   }
   if (route === "admin" && sub === "temp" && M === "POST") {
     if (!isAdmin) throw fail(403, "admin only");
@@ -426,6 +434,32 @@ export class Codes extends DurableObject {
     const s = { title: String(b.title ?? cur.title).slice(0, 60), title_en: String(b.title_en ?? cur.title_en ?? "").slice(0, 60), accent: col(b.accent) || cur.accent, bg: col(b.bg) || cur.bg, card: col(b.card) || cur.card || SITE_DEFAULT.card, games,
       seen: Array.isArray(b.seen) ? b.seen.slice(0, 50).map(x => String(x).slice(0, 32)) : cur.seen || [] };   // games the page adds by itself that the admin has already had in his list
     await this.ctx.storage.put("site", s); return s;
+  }
+  // Habda's questions: only what the admin changed, one change at a time, so two open pages never undo each other
+  async bank() { return (await this.ctx.storage.get("habda")) || { x: {}, ren: {} }; }
+  async setBank(b) {
+    const e = await this.bank(), t = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n), key = s => String(s ?? "").slice(0, 200);
+    const list = (l, n) => [...new Set((Array.isArray(l) ? l : []).map(s => t(String(s).replaceAll("|", " "), 40)).filter(Boolean))].slice(0, n);
+    const ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 500).map(key).filter(Boolean);
+    let id;
+    if (b.op === "put") {
+      const q = { c: t(b.c, 24), q: t(b.q, 200), a: t(b.a, 40), alt: list(b.alt, 12) };
+      if (!q.c || !q.q || !q.a) return { error: "question: category, text and answer" };
+      if (b.k === "num" || b.k === "year") { if (!/^\d{1,9}$/.test(q.a)) return { error: "question: the answer must be a number" }; q.a = String(+q.a); q.k = b.k; }
+      else if (typeof b.k === "string" && /^[a-z]{2,16}$/.test(b.k)) q.k = b.k;   // one of the ready lists in questions.js
+      else { const f = list(b.k, 20); if (f.length < 3) return { error: "question: at least 3 fakes" }; q.k = f.join("|"); }
+      id = key(b.id) || randId("n", 12); e.x[id] = q;
+    } else if (b.op === "del") { for (const i of ids) if (/^n[a-z0-9]{12}$/.test(i)) delete e.x[i]; else e.x[i] = 0; }
+    else if (b.op === "back") { for (const i of ids) delete e.x[i]; }   // as it is in questions.js
+    else if (b.op === "cat") {
+      const from = t(b.from, 24), to = t(b.to, 24); if (!from || !to) return { error: "category: a name" };
+      for (const i in e.x) if (e.x[i] && e.x[i].c === from) e.x[i].c = to;
+      for (const c in e.ren) if (e.ren[c] === from) e.ren[c] = to;
+      if (!Object.hasOwn(e.ren, from)) e.ren[from] = to;
+      for (const c in e.ren) if (e.ren[c] === c) delete e.ren[c];
+    } else return { error: "bad request" };
+    if (JSON.stringify(e).length > 1e6) return { error: "too big" };
+    await this.ctx.storage.put("habda", e); return id ? { ...e, id } : e;
   }
   async tryIp(k, max) { const now = Date.now(); let t = await this.ctx.storage.get("ip:" + k); if (!t || t.until < now) t = { n: 0, until: now + 3600_000 }; if (t.n >= max) return false; t.n++; await this.ctx.storage.put("ip:" + k, t); return true; }
   async create(accountId) {
