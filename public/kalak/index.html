@@ -60,6 +60,16 @@ h1{margin:0;font-size:clamp(26px,7vw,34px);font-weight:800;line-height:1.25;text
 .chips button{background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px}
 .chips button[aria-pressed="true"]{border-color:var(--sun);color:var(--sun)}
 .err{color:var(--pink);font-size:14px;text-align:center;min-height:20px;margin:0}
+.flag svg{display:block;width:min(210px,60%);margin:4px auto 12px;border-radius:8px;box-shadow:0 0 0 1px rgb(0 0 0/.25)}
+body:has(.onl-bar) .wrap{padding-top:78px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.clock{position:relative;height:26px;border-radius:999px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.clock i{position:absolute;inset:0;background:var(--mint);opacity:.35;transform-origin:right;transition:transform .2s linear}
+.clock b{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-variant-numeric:tabular-nums}
+.clock.hot i{background:var(--pink);opacity:.6}
+.ans small{display:block;font-size:12px;color:var(--muted)}
+button.ans:disabled{opacity:.55;border-style:dashed}
+.err.good{color:var(--mint);font-weight:700}
 .fade{animation:fade .35s ease-out}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}}
 .home{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:10px;font-size:13px;color:var(--muted);text-decoration:none;background:rgb(255 255 255/.06);border-radius:999px;padding:4px 12px;z-index:5}
@@ -72,176 +82,142 @@ h1{margin:0;font-size:clamp(26px,7vw,34px);font-weight:800;line-height:1.25;text
 <a class="home" href="../">الرئيسية</a>
 <div class="wrap" id="app"></div>
 <script src="../net.js"></script><script src="../online.js"></script>
+<script src="questions.js"></script><script src="rules.js"></script>
 <script>
-/* question bank: q = question, a = the true answer, c = category */
-const Q=[
-['عواصم','ما عاصمة أستراليا؟','كانبرا'],['عواصم','ما عاصمة كندا؟','أوتاوا'],['عواصم','ما عاصمة تركيا؟','أنقرة'],['عواصم','ما عاصمة البرازيل؟','برازيليا'],
-['عواصم','ما عاصمة نيوزيلندا؟','ولنغتون'],['عواصم','ما عاصمة سويسرا؟','برن'],['عواصم','ما عاصمة المغرب؟','الرباط'],['عواصم','ما عاصمة باكستان؟','إسلام آباد'],
-['عواصم','ما عاصمة كازاخستان؟','أستانا'],['عواصم','ما عاصمة نيجيريا؟','أبوجا'],['عواصم','ما عاصمة ميانمار؟','نايبيداو'],['عواصم','ما عاصمة فيتنام؟','هانوي'],
-['علوم','كم قلبًا للأخطبوط؟','ثلاثة'],['علوم','ما لون دم الأخطبوط؟','أزرق'],['علوم','كم عظمة في جسم الإنسان البالغ؟','206'],['علوم','ما الكوكب الأقرب إلى الشمس؟','عطارد'],
-['علوم','ما المعدن الذي يكون سائلًا في حرارة الغرفة؟','الزئبق'],['علوم','ما أطول عظمة في جسم الإنسان؟','عظمة الفخذ'],['علوم','ما الغاز الأكثر وجودًا في هواء الأرض؟','النيتروجين'],
-['علوم','ما العضو الذي يفرز الإنسولين؟','البنكرياس'],['علوم','ما أصلب مادة طبيعية؟','الألماس'],['علوم','من اكتشف البنسلين؟','ألكسندر فليمنغ'],
-['علوم','كم كوكبًا في المجموعة الشمسية؟','ثمانية'],['علوم','ما الحمض الموجود في معدة الإنسان؟','حمض الهيدروكلوريك'],['علوم','كم سنًّا للإنسان البالغ مع ضروس العقل؟','32'],
-['حيوانات','ما الثديي الوحيد الذي يطير؟','الخفاش'],['حيوانات','ما أسرع حيوان بري؟','الفهد'],['حيوانات','ما أكبر طائر في العالم؟','النعامة'],
-['حيوانات','ما الحيوان البري صاحب أطول مدة حمل بين الثدييات؟','الفيل'],['حيوانات','كم عدد أرجل العنكبوت؟','ثمانية'],['حيوانات','ما أطول حيوان في العالم؟','الزرافة'],
-['جغرافيا','ما أصغر دولة في العالم مساحة؟','الفاتيكان'],['جغرافيا','ما أكبر محيط في العالم؟','المحيط الهادئ'],['جغرافيا','ما أكبر جزيرة في العالم؟','غرينلاند'],
-['جغرافيا','في أي دولة مدينة البتراء؟','الأردن'],['جغرافيا','ما المدينة الملقبة بالتفاحة الكبيرة؟','نيويورك'],['جغرافيا','ما الدولة التي فيها أكبر عدد من البحيرات في العالم؟','كندا'],
-['جغرافيا','ما أكبر صحراء رملية متصلة في العالم؟','الربع الخالي'],['جغرافيا','ما أكثر دول العالم سكانًا اليوم؟','الهند'],
-['السعودية','في أي سنة توحّدت المملكة باسمها الحالي؟','1932'],['السعودية','ما عاصمة الدولة السعودية الأولى؟','الدرعية'],['السعودية','كم منطقة إدارية في المملكة؟','13'],['السعودية','في أي مدينة مسجد قباء؟','المدينة المنورة'],['السعودية','ما اسم أصغر جزء من الريال؟','الهللة'],['عامة','ما اسم عملة اليابان؟','الين'],
-['رياضة','كم لاعبًا لكل فريق داخل ملعب الكرة الطائرة؟','ستة'],['رياضة','كم مرة فازت البرازيل بكأس العالم؟','خمس'],['رياضة','كم دقيقة مدة مباراة كرة القدم دون وقت إضافي؟','90'],
-['عامة','كم دقيقة في اليوم؟','1440'],['عامة','كم يومًا في السنة الكبيسة؟','366'],['عامة','كم لونًا في قوس قزح؟','سبعة']];
-const CATS=[...new Set(Q.map(x=>x[0]))];
-const POINT_TRUTH=2,POINT_FOOL=1;
-const app=document.getElementById('app');
-let S=load()||{names:['','',''],rounds:5,cats:CATS.slice()};
-S.cats=S.cats.filter(c=>CATS.includes(c));if(!S.cats.length)S.cats=CATS.slice();
-let G=null;
-function save(){try{localStorage.setItem('kalak-set',JSON.stringify(S))}catch(e){}}
-function load(){try{return JSON.parse(localStorage.getItem('kalak-set'))}catch(e){return null}}
+const CATS=[...new Set(Q.map(x=>x.c))];
+const app=document.getElementById('app'),$=s=>app.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm=s=>String(s).trim().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
-  .replace(/[٠-٩]/g,d=>d.charCodeAt(0)-0x660).replace(/^ال/,'').replace(/\s+ال/g,' ').replace(/\s+/g,' ').toLowerCase();
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
-const $=s=>app.querySelector(s);
-function view(html){app.innerHTML=`<div class="top"><span>${G?'السؤال <b>'+(G.r+1)+'</b> من '+G.rounds:'كذبة القعدة'}</span><span class="sp">${G?'اللاعبون: '+G.p.length:''}</span></div><div class="fade" style="display:flex;flex-direction:column;gap:16px">${html}</div>`}
-const qCard=()=>`<div class="q"><small>${esc(G.q[0])}</small>${esc(G.q[1])}</div>`;
+let S=load();
+function save(){try{localStorage.setItem('kalak-set2',JSON.stringify(S))}catch(e){}}
+function load(){const get=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return{}}},old=get('kalak-set'),s={names:old.names||['',''],rounds:8,cats:CATS.slice(),wt:60,pt:30,...get('kalak-set2')};
+  s.cats=s.cats.filter(c=>CATS.includes(c));if(!s.cats.length)s.cats=CATS.slice();return s}
+/* the line at the top: h = {r, rounds, tie, n} */
+let H=null;
+function view(html){clearInterval(TICK);app.innerHTML=`<div class="top"><span>${H?H.tie?'<b>جولة فاصلة</b>':'السؤال <b>'+(H.r+1)+'</b> من '+H.rounds:'كذبة القعدة'}</span><span class="sp">${H?'اللاعبون: '+H.n:''}</span></div><div class="fade" style="display:flex;flex-direction:column;gap:16px">${html}</div>`}
+const headOf=K=>({r:K.r,rounds:K.rounds,tie:K.tie,n:K.live().length});
+const qPart=q=>({c:q.c,q:q.q,flag:q.flag?flagSvg(q.flag):'',num:isNum(q)});
+const qCard=q=>`<div class="q"><small>${esc(q.c)}</small>${q.flag?`<div class="flag">${q.flag}</div>`:''}${esc(q.q)}</div>`;
+const names=a=>a.map(esc).join('، ');
+/* a clock that empties; done() when it reaches zero */
+let TICK=0;const clockHtml=ms=>ms?'<div class="clock" id="clk"><i></i><b></b></div>':'';
+function clock(ms,done){clearInterval(TICK);const el=$('#clk');if(!ms||!el)return;const end=performance.now()+ms;
+  const f=()=>{const l=Math.max(0,end-performance.now()),s=Math.ceil(l/1000);el.firstChild.style.transform=`scaleX(${l/ms})`;el.lastChild.textContent=s;el.classList.toggle('hot',s<=10);if(!l){clearInterval(TICK);done()}};f();TICK=setInterval(f,200)}
+const MSG={empty:'اكتب إجابة.',num:'اكتب رقمًا.',true:'إجابتك صحيحة! اكتب الآن إجابة أخرى خاطئة من عندك.'};
+/* the screens both ways of playing share */
+function catView(who,cats,on){view(`<p class="sub">${esc(who)}، الدور لك</p><h1>اختر الفئة</h1><div class="cats">${cats.map(c=>`<button class="btn" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`);
+  $('.cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){app.querySelectorAll('.cats .btn').forEach(x=>x.disabled=true);on(b.dataset.c)}}}
+function writeView(q,who,ms,on,end){view(qCard(q)+clockHtml(ms)+`<p class="sub">${who?esc(who)+'، اكتب':'اكتب'} إجابتك.</p><input class="field" id="f" maxlength="40" autocomplete="off" ${q.num?'inputmode="numeric"':''} placeholder="إجابتك"><p class="err" id="err" role="status"></p><button class="btn go" id="ok">تم</button>`);
+  const f=$('#f');f.focus();$('#ok').onclick=()=>on(f.value);f.onkeydown=e=>{if(e.key==='Enter')$('#ok').click()};clock(ms,()=>end(f.value))}
+function writeMsg(r){const e=$('#err'),f=$('#f');if(!e)return;e.textContent=MSG[r]||'';e.classList.toggle('good',r==='true');if(r==='true')f.value='';$('#ok').disabled=false;f.focus()}
+function pickView(q,who,opts,ms,on){let ch=null;
+  view(qCard(q)+clockHtml(ms)+`<p class="sub">${who?esc(who)+'، ':''}ما الإجابة الصحيحة؟</p><div class="answers">${opts.map((o,k)=>`<button class="ans" data-k="${k}" ${o.mine?'disabled':''}>${esc(o.t)}${o.mine?'<small>إجابتك</small>':''}</button>`).join('')}</div><button class="btn go" id="ok" disabled>اختيار</button>`);
+  $('.answers').onclick=e=>{const b=e.target.closest('.ans');if(!b||b.disabled)return;app.querySelectorAll('.ans').forEach(x=>x.classList.toggle('on',x===b));ch=+b.dataset.k;$('#ok').disabled=false};
+  $('#ok').onclick=()=>{$('#ok').disabled=true;on(ch)};clock(ms,()=>on(ch,true))}
+function revealView(q,v,next){view(qCard(q)+`<div class="answers">${v.lies.map(o=>`<div class="res"><span class="tag ${o.by.length?'lie':''}">${o.by.length?'إجابة '+names(o.by):'من اللعبة'}</span><div class="a">${esc(o.t)}</div><div class="who">${o.pk.length?'اختارها: '+names(o.pk):'لم يخترها أحد'}</div></div>`).join('')}
+    <div class="res truth"><span class="tag">الإجابة الصحيحة</span><div class="a">${esc(v.truth)}</div><div class="who">${v.tpk.length?'اختارها: '+names(v.tpk):'لم يخترها أحد'}</div></div></div>${boardHtml(v.board)}
+    ${next?`<button class="btn go" id="n">${{round:'السؤال التالي',tie:'تعادل! جولة فاصلة',final:'النتيجة النهائية'}[v.next]}</button>`:'<p class="sub">ننتظر المضيف ليكمل</p>'}`);
+  if(next)$('#n').onclick=()=>{$('#n').disabled=true;next()}}
+const boardHtml=b=>`<div class="board">${b.map((p,i)=>`<div class="${i===0&&p.score>0?'first':''}"><span>${esc(p.name)}</span>${p.gain?`<em>+${p.gain}</em>`:''}<b>${p.score}</b></div>`).join('')}</div>`;
+const winTitle=b=>{const t=b.filter(p=>p.score===b[0].score);return t.length>1?'تعادل بين '+t.map(p=>esc(p.name)).join(' و'):'الفائز '+esc(t[0].name)};
 
 /* ---------- setup ---------- */
-function setup(){G=null;
-  view(`<h1>كذبة القعدة</h1><p class="sub">سؤال للجميع. يكتب كل لاعب جوابًا كاذبًا يقنع به الباقين، ثم تختارون الجواب الصحيح من بين الكذبات.</p>
-  <div class="names" id="names"></div><button class="btn ghost" id="add">+ لاعب</button>
-  <div class="set"><label><span>عدد الأسئلة</span></label><div class="chips" id="rn">${[5,8,10,15].map(n=>`<button data-n="${n}" aria-pressed="${S.rounds===n}">${n}</button>`).join('')}</div>
-  <label><span>الأقسام</span></label><div class="chips" id="cats">${CATS.map(c=>`<button data-c="${c}" aria-pressed="${S.cats.includes(c)}">${c}</button>`).join('')}</div></div>
-  <p class="sub">اختيار الجواب الصحيح: ${POINT_TRUTH===2?'نقطتان':POINT_TRUTH+' نقاط'} · كل من ينخدع بكذبتك: نقطة</p>
+const chips=(id,list,on)=>`<div class="chips" id="${id}">${list.map(([v,t])=>`<button data-v="${v}" aria-pressed="${on(v)}">${t}</button>`).join('')}</div>`;
+function setup(){H=null;const secs=l=>l.map(n=>[n,n?n+' ث':'بلا وقت']);
+  view(`<h1>كذبة القعدة</h1><div class="names" id="names"></div><button class="btn ghost" id="add">+ لاعب</button>
+  <div class="set"><label><span>عدد الأسئلة</span></label>${chips('rounds',[5,8,10,15,20].map(n=>[n,n]),v=>S.rounds===v)}
+  <label><span>وقت الكتابة</span></label>${chips('wt',secs([30,45,60,90,0]),v=>S.wt===v)}
+  <label><span>وقت الاختيار</span></label>${chips('pt',secs([15,30,45,60,0]),v=>S.pt===v)}
+  <label><span>الفئات</span></label>${chips('cats',CATS.map(c=>[c,c]),c=>S.cats.includes(c))}</div>
   <p class="err" id="err"></p><button class="btn go" id="go">ابدأ</button><button class="btn ghost" id="mb">رجوع</button>`);
-  $('#mb').onclick=kMenu;
-  const nm=$('#names');
-  const draw=()=>{nm.innerHTML=S.names.map((v,i)=>`<div class="n"><input id="p${i}" maxlength="14" placeholder="لاعب ${i+1}" value="${esc(v)}"><button data-x="${i}" aria-label="احذف">×</button></div>`).join('');
-    nm.querySelectorAll('input').forEach((el,i)=>el.oninput=()=>{S.names[i]=el.value;save()})};
-  draw();
-  nm.onclick=e=>{const b=e.target.closest('[data-x]');if(b&&S.names.length>3){S.names.splice(+b.dataset.x,1);save();draw()}};
-  $('#add').onclick=()=>{if(S.names.length<10){S.names.push('');save();draw();nm.lastChild.querySelector('input').focus()}};
-  $('#rn').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.rounds=+b.dataset.n;save();$('#rn').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
-  $('#cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c,i=S.cats.indexOf(c);
+  $('#mb').onclick=kMenu;const nm=$('#names');
+  const list=()=>{nm.innerHTML=S.names.map((v,i)=>`<div class="n"><input id="p${i}" maxlength="14" placeholder="لاعب ${i+1}" value="${esc(v)}"><button data-x="${i}" aria-label="احذف" ${S.names.length<3?'disabled':''}>×</button></div>`).join('');
+    nm.querySelectorAll('input').forEach((el,i)=>el.oninput=()=>{S.names[i]=el.value;save()});$('#add').hidden=S.names.length>=10};
+  list();
+  nm.onclick=e=>{const b=e.target.closest('[data-x]');if(b&&S.names.length>2){S.names.splice(+b.dataset.x,1);save();list()}};
+  $('#add').onclick=()=>{S.names.push('');save();list();nm.lastChild.querySelector('input').focus()};
+  for(const k of['rounds','wt','pt'])$('#'+k).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=+b.dataset.v;save();$('#'+k).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+  $('#cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.v,i=S.cats.indexOf(c);
     if(i>=0){if(S.cats.length>1)S.cats.splice(i,1)}else S.cats.push(c);save();b.setAttribute('aria-pressed',S.cats.includes(c))};
-  $('#go').onclick=()=>{const names=S.names.map((s,i)=>s.trim()||'لاعب '+(i+1));
-    if(new Set(names).size!==names.length)return $('#err').textContent='يوجد اسمان متشابهان.';
-    const pool=shuffle(Q.filter(x=>S.cats.includes(x[0])));
-    G={p:names.map(name=>({name,score:0})),pool,rounds:Math.min(S.rounds,pool.length),r:0};newRound()}}
+  $('#go').onclick=()=>{const n=S.names.map((s,i)=>s.trim()||'لاعب '+(i+1));
+    if(new Set(n).size!==n.length)return $('#err').textContent='يوجد اسمان متشابهان.';play(n)}}
+/* the settings screen: the same page without the players and the start button */
+function setOnly(done){['#names','#add','#go','#err','#mb'].forEach(q=>$(q).hidden=true);
+  $('h1').textContent='الإعدادات';const b=document.createElement('button');b.className='btn go';b.textContent='تم';b.onclick=done;$('.fade').appendChild(b)}
 
-/* ---------- round ---------- */
-function newRound(){G.q=G.pool[G.r];G.lies={};G.picks={};
-  view(qCard()+`<p class="sub">اقرؤوا السؤال جميعًا، ثم يكتب كل لاعب كذبته سرًّا.</p><button class="btn go" id="n">ابدأ الكتابة</button>`);
-  $('#n').onclick=()=>write(0)}
-function pass(name,then){view(`<p class="sub">مرّر الجوال إلى</p><h1>${esc(name)}</h1><button class="btn go" id="me">أنا ${esc(name)}</button>`);$('#me').onclick=then}
-function write(i){if(i>=G.p.length)return pick(0);const pl=G.p[i];
-  pass(pl.name,()=>{view(qCard()+`<p class="sub">${esc(pl.name)}، اكتب جوابًا خاطئًا يصدّقونه.</p><input class="field" id="f" maxlength="40" autocomplete="off" placeholder="كذبتك"><p class="err" id="err"></p><button class="btn go" id="ok">تم</button>`);
-    const f=$('#f');f.focus();
-    $('#ok').onclick=()=>{const v=f.value.trim();if(!v)return $('#err').textContent='اكتب شيئًا.';
-      if(norm(v)===norm(G.q[2]))return $('#err').textContent='هذا الجواب الصحيح! اكتب كذبة أخرى.';
-      if(Object.entries(G.lies).some(([n,l])=>norm(l)===norm(v)))return $('#err').textContent='كتبها أحدهم قبلك. غيّرها.';
-      G.lies[pl.name]=v;write(i+1)};
-    f.onkeydown=e=>{if(e.key==='Enter')$('#ok').click()}})}
-function options(){if(!G.opts)G.opts=shuffle([{t:G.q[2],by:null},...G.p.map(p=>({t:G.lies[p.name],by:p.name}))]);return G.opts}
-function pick(i){if(i===0)G.opts=null;if(i>=G.p.length)return reveal();const pl=G.p[i];
-  pass(pl.name,()=>{const opts=options().map((o,k)=>({...o,k})).filter(o=>o.by!==pl.name);let ch=null;
-    view(qCard()+`<p class="sub">${esc(pl.name)}، ما الجواب الصحيح؟</p><div class="answers">${opts.map(o=>`<button class="ans" data-k="${o.k}">${esc(o.t)}</button>`).join('')}</div><button class="btn go" id="ok" disabled>اختيار</button>`);
-    app.querySelector('.answers').onclick=e=>{const b=e.target.closest('.ans');if(!b)return;app.querySelectorAll('.ans').forEach(x=>x.classList.toggle('on',x===b));ch=+b.dataset.k;$('#ok').disabled=false};
-    $('#ok').onclick=()=>{G.picks[pl.name]=ch;pick(i+1)}})}
-function reveal(){const opts=options(),gain={};G.p.forEach(p=>gain[p.name]=0);
-  for(const [who,k] of Object.entries(G.picks)){const o=opts[k];if(o.by===null)gain[who]+=POINT_TRUTH;else gain[o.by]+=POINT_FOOL}
-  G.p.forEach(p=>p.score+=gain[p.name]);
-  const pickers=k=>Object.entries(G.picks).filter(([,v])=>v===k).map(([n])=>n);
-  const lies=opts.map((o,k)=>({...o,k})).filter(o=>o.by!==null).sort((a,b)=>pickers(b.k).length-pickers(a.k).length);
-  const truth=opts.findIndex(o=>o.by===null);
-  view(qCard()+`<div class="answers">${lies.map(o=>{const pk=pickers(o.k);return `<div class="res"><span class="tag lie">كذبة ${esc(o.by)}</span><div class="a">${esc(o.t)}</div><div class="who">${pk.length?'انخدع بها: '+pk.map(esc).join('، '):'لم يصدّقها أحد'}</div></div>`}).join('')}
-    <div class="res truth"><span class="tag">الجواب الصحيح</span><div class="a">${esc(G.q[2])}</div><div class="who">${pickers(truth).length?'عرفه: '+pickers(truth).map(esc).join('، '):'لم يعرفه أحد'}</div></div></div>
-    ${board(gain)}<button class="btn go" id="n">${G.r+1<G.rounds?'السؤال التالي':'النتيجة النهائية'}</button>`);
-  $('#n').onclick=()=>{G.r++;G.r<G.rounds?newRound():final()}}
-function board(gain){const ps=[...G.p].sort((a,b)=>b.score-a.score);
-  return `<div class="board">${ps.map((p,i)=>`<div class="${i===0&&p.score>0?'first':''}"><span>${esc(p.name)}</span>${gain&&gain[p.name]?`<em>+${gain[p.name]}</em>`:''}<b>${p.score}</b></div>`).join('')}</div>`}
-function final(){if(window.PIF)PIF.win('',false);const ps=[...G.p].sort((a,b)=>b.score-a.score),top=ps.filter(p=>p.score===ps[0].score);
-  view(`<h1>${top.length>1?'تعادل بين '+top.map(p=>esc(p.name)).join(' و'):'الفائز '+esc(top[0].name)}</h1>${board()}
-    <div style="display:flex;gap:8px"><button class="btn go" id="again">جولة جديدة</button><button class="btn" id="back">الإعدادات</button></div>`);
-  $('#again').onclick=()=>{setup();$('#go').click()};$('#back').onclick=setup}
+/* ---------- one phone, passed around ---------- */
+function play(list){const K=newGame(list,S);
+  const pass=(name,then)=>{view(`<p class="sub">مرّر الجوال إلى</p><h1>${esc(name)}</h1><button class="btn go" id="me">أنا ${esc(name)}</button>`);$('#me').onclick=then};
+  const ask=()=>{H=headOf(K);view((K.tie?`<p class="sub">يلعبها: ${names(K.active().map(i=>K.p[i].name))}</p>`:'')+qCard(qPart(K.q))+`<p class="sub">اقرؤوا السؤال جميعًا، ثم يكتب كل لاعب إجابته سرًّا.</p><button class="btn go" id="n">ابدأ الكتابة</button>`);$('#n').onclick=()=>write(0)};
+  const round=()=>{H=headOf(K);if(K.ph==='write')return ask();catView(K.p[K.turn].name,K.cats,c=>{K.choose(c);ask()})};
+  const write=n=>{const i=K.active()[n];if(i==null){K.options();return pick(0)}
+    pass(K.p[i].name,()=>writeView(qPart(K.q),K.p[i].name,S.wt*1000,t=>{const r=K.write(i,t);r==='ok'?write(n+1):writeMsg(r)},t=>{K.write(i,t,true);write(n+1)}))};
+  const pick=n=>{const i=K.active()[n];if(i==null)return revealView(qPart(K.q),K.score(),()=>K.next()==='final'?final():round());
+    pass(K.p[i].name,()=>pickView(qPart(K.q),K.p[i].name,K.opts.map(o=>({t:o.t,mine:o.by.includes(i)})),S.pt*1000,(k,end)=>{K.pick(i,k,end);pick(n+1)}))};
+  const final=()=>{H=null;if(window.PIF)PIF.win('',false);const b=K.board();
+    view(`<h1>${winTitle(b)}</h1>${boardHtml(b)}<div style="display:flex;gap:8px"><button class="btn go" id="again">جولة جديدة</button><button class="btn" id="back">الإعدادات</button></div>`);
+    $('#again').onclick=()=>play(list);$('#back').onclick=setup};
+  K.round();round()}
+
 /* ---------- online: each player on their own phone. The host's phone runs the game. ---------- */
-const KOPTS={game:'kalak',title:'كذبة القعدة',min:3,max:10,accent:'var(--sun)',onAccent:'#1b1505',
-  note:'يكتب كل لاعب كذبته ويختار الجواب من جواله. افتح غرفة وأرسل الرابط إلى أصدقائك.',
+const KOPTS={game:'kalak',title:'كذبة القعدة',min:2,max:10,accent:'var(--sun)',onAccent:'#1b1505',
+  note:'يكتب كل لاعب إجابته ويختار من جواله. افتح غرفة وأرسل الرابط إلى أصدقائك.',
   ready:n=>`اللاعبون: ${n} · الأسئلة: ${S.rounds}`,start:kStart,back:()=>kMenu()};
-function kMenu(){G=null;view('');PIFOnline.menu({title:'كذبة القعدة',sub:'اكتب كذبة تقنع بها الباقين، واكشف الجواب الصحيح.',net:KOPTS,
+function kMenu(){H=null;view('');PIFOnline.menu({title:'كذبة القعدة',sub:'اكتب إجابة تقنع بها الباقين، واكشف الإجابة الصحيحة.',net:KOPTS,
   local:'العب على جوال واحد',localSub:'جوال واحد يتنقل بين اللاعبين',
-  how:['يظهر سؤال غريب لا يعرف أحد جوابه غالبًا.','يكتب كل لاعب جوابًا كاذبًا يبدو كأنه صحيح.','تختلط الكذبات بالجواب الصحيح، ويختار كل لاعب ما يراه صحيحًا.',`اختيار الجواب الصحيح: ${POINT_TRUTH===2?'نقطتان':POINT_TRUTH+' نقاط'} لك. وكل من يصدّق كذبتك: نقطة لك.`,'يفوز صاحب أكثر النقاط بعد آخر جولة.'],onLocal:setup,onSettings:done=>{setup();setOnly(done)}})}
-/* the settings screen: the same page as setup() without the players and the start button */
-function setOnly(done){['#names','#add','#go','#err','#mb'].forEach(q=>{const e=$(q);if(e)e.hidden=true});app.querySelectorAll('.sub').forEach(e=>e.hidden=true);
-  app.querySelector('h1').textContent='الإعدادات';const b=document.createElement('button');b.className='btn go';b.textContent='تم';b.onclick=done;app.querySelector('.fade').appendChild(b)}
-
-let NET=null;
-function kStart(net){NET=net;const HS={};
-  net.onEnd(t=>{NET=null;G=null;view(`<h1>انتهت اللعبة</h1><p class="sub">${esc(t)}</p><button class="btn go" id="b">رجوع</button>`);$('#b').onclick=setup});
-  net.onView(kDraw);
+  how:['في كل جولة يختار لاعب الفئة، والدور ينتقل بين اللاعبين.','يظهر السؤال ويكتب كل لاعب إجابته. ومن يكتب الإجابة الصحيحة تخبره اللعبة، فيكتب إجابة أخرى من عنده.','تظهر الإجابات كلها ومعها الإجابة الصحيحة. وإذا تكررت إجابة أضافت اللعبة إجابة من عندها.','اختيار الإجابة الصحيحة: نقطتان لك. وكل من يختار إجابتك: نقطة لك.','يفوز صاحب أكثر النقاط بعد آخر سؤال، وعند التعادل جولة فاصلة بين المتعادلين.'],onLocal:setup,onSettings:done=>{setup();setOnly(done)}})}
+const CAT_MS=20000,LATE=1500;   // time to choose a category; how long the host waits for answers sent as the time ran out
+let NET=null,SHOWN='';
+function kStart(net){NET=net;SHOWN='';
+  net.onEnd(kEnd);net.onView(kDraw);
   if(!net.isHost){view(`<h1>…</h1><p class="sub">ننتظر المضيف</p>`);return}
-  /* the host keeps the game; players are by index, net.players[i].id is where to send */
-  const pool=shuffle(Q.filter(x=>S.cats.includes(x[0])));
-  const K={p:net.players.map(x=>({name:x.name,score:0,out:false})),pool,rounds:Math.min(S.rounds,pool.length),r:0};
-  const idx=id=>net.players.findIndex(x=>x.id===id);
-  const live=()=>K.p.map((p,i)=>i).filter(i=>!K.p[i].out);
-  function round(){K.q=K.pool[K.r];K.lies={};K.picks={};K.opts=null;K.ph='write';K.err={};push()}
-  function opts(){if(!K.opts)K.opts=shuffle([{t:K.q[2],by:-1},...live().filter(i=>K.lies[i]!=null).map(i=>({t:K.lies[i],by:i}))]);return K.opts}
-  function base(){return{r:K.r,rounds:K.rounds,n:K.p.filter(p=>!p.out).length,q:[K.q[0],K.q[1]]}}
-  function boardOf(gain){return[...K.p].filter(p=>!p.out).sort((a,b)=>b.score-a.score).map(p=>({name:p.name,score:p.score,gain:gain?gain[K.p.indexOf(p)]||0:0}))}
-  function push(){K.p.forEach((p,i)=>{if(p.out)return;let v;
-    if(K.ph==='write'){const w=live().filter(j=>K.lies[j]==null);v={...base(),ph:'write',done:K.lies[i]!=null,waiting:w.map(j=>K.p[j].name),err:K.err[i]||''}}
-    else if(K.ph==='pick'){const w=live().filter(j=>K.picks[j]==null);v={...base(),ph:'pick',done:K.picks[i]!=null,waiting:w.map(j=>K.p[j].name),
-      opts:opts().map((o,k)=>({t:o.t,k,mine:o.by===i})).filter(o=>!o.mine).map(o=>({t:o.t,k:o.k}))}}
-    else if(K.ph==='reveal')v={...base(),...K.res,ph:'reveal',host:i===0,last:K.r+1>=K.rounds};
-    else v={ph:'final',board:boardOf(),host:i===0,won:p.score>0&&p.score===Math.max(...K.p.filter(x=>!x.out).map(x=>x.score))};
-    net.show(net.players[i].id,v)})}
-  function reveal(){const o=opts(),gain={};live().forEach(i=>gain[i]=0);
-    for(const [who,k] of Object.entries(K.picks)){const x=o[k];if(!x)continue;if(x.by<0)gain[who]+=POINT_TRUTH;else if(gain[x.by]!=null)gain[x.by]+=POINT_FOOL}
-    live().forEach(i=>K.p[i].score+=gain[i]);
-    const pickers=k=>Object.entries(K.picks).filter(([,v])=>v===k).map(([n])=>K.p[n].name);
-    const lies=o.map((x,k)=>({...x,k})).filter(x=>x.by>=0).map(x=>({by:K.p[x.by].name,t:x.t,pk:pickers(x.k)})).sort((a,b)=>b.pk.length-a.pk.length);
-    const truth=o.findIndex(x=>x.by<0);
-    K.res={lies,truth:K.q[2],tpk:pickers(truth),board:boardOf(gain)};K.ph='reveal';push()}
-  function check(){if(K.ph==='write'&&live().every(i=>K.lies[i]!=null)){K.ph='pick';K.opts=null}
-    if(K.ph==='pick'&&live().every(i=>K.picks[i]!=null))return reveal();push()}
-  net.onAction((a,id)=>{const i=idx(id);if(i<0||K.p[i].out)return;
-    if(K.ph==='write'&&a.lie!=null&&K.lies[i]==null){const v=String(a.lie).trim().slice(0,40);K.err[i]='';
-      if(!v)K.err[i]='اكتب شيئًا.';else if(norm(v)===norm(K.q[2]))K.err[i]='هذا الجواب الصحيح! اكتب كذبة أخرى.';
-      else if(Object.values(K.lies).some(l=>norm(l)===norm(v)))K.err[i]='كتبها أحدهم قبلك. غيّرها.';else K.lies[i]=v;
-      return check()}
-    if(K.ph==='pick'&&a.pick!=null&&K.picks[i]==null){const o=opts()[a.pick];if(!o||o.by===i)return;K.picks[i]=a.pick;return check()}
-    if(i===0&&K.ph==='reveal'&&a.next){K.r++;return K.r<K.rounds?round():(K.ph='final',push())}
-    if(i===0&&K.ph==='final'&&a.again){const pool=shuffle(Q.filter(x=>S.cats.includes(x[0])));Object.assign(K,{pool,rounds:Math.min(S.rounds,pool.length),r:0});K.p.forEach(p=>p.score=0);round()}});
-  net.onDrop(id=>{const i=idx(id);if(i<0)return;K.p[i].out=true;if(live().length<2){net.all({end:'لم يبقَ عدد كافٍ من اللاعبين.'});return net.leave(),kEnd('لم يبقَ عدد كافٍ من اللاعبين.')}check()});
-  round()}
-function kEnd(t){NET=null;G=null;view(`<h1>انتهت اللعبة</h1><p class="sub">${esc(t)}</p><button class="btn go" id="b">رجوع</button>`);$('#b').onclick=kMenu}
+  /* players are by index, net.players[i].id is where to send */
+  let K,timer=0,due=0,uid=0;const set={...S,cats:S.cats.slice()},idx=id=>net.players.findIndex(x=>x.id===id),name=i=>K.p[i].name;
+  const start=()=>{const old=K;K=newGame(net.players.map(x=>x.name),set);if(old)K.p.forEach((p,i)=>p.out=old.p[i].out);K.round();phase()};
+  /* a new phase: set its clock and tell everyone */
+  function phase(){clearTimeout(timer);uid++;const ms={cat:CAT_MS,write:set.wt*1000,pick:set.pt*1000}[K.ph]||0;due=ms?Date.now()+ms:0;
+    if(ms)timer=setTimeout(late,ms+LATE);push()}
+  function late(){if(K.ph==='cat')K.choose(K.cats[Math.random()*K.cats.length|0]);
+    else if(K.ph==='write'){K.active().forEach(i=>K.write(i,'',true));K.options()}
+    else if(K.ph==='pick'){K.active().forEach(i=>K.pick(i,-1,true));K.score()}
+    phase()}
+  function push(msg,only){const wait=d=>K.active().filter(j=>d[j]==null).map(name),mode=K.active(),b={h:headOf(K),ph:K.ph,uid,q:K.q&&qPart(K.q),left:due?Math.max(1,due-Date.now()):0};
+    K.p.forEach((p,i)=>{if(p.out||only!=null&&only!==i)return;let v={...b,host:i===K.live()[0]&&i===0};const inn=mode.includes(i);
+      if(K.ph==='cat')Object.assign(v,{who:name(K.turn),mine:i===K.turn,cats:i===K.turn?K.cats:null});
+      else if(K.ph==='write')Object.assign(v,{watch:!inn,done:!inn||K.lies[i]!=null,waiting:wait(K.lies),msg:msg||'',knew:!!K.knew[i]});
+      else if(K.ph==='pick')Object.assign(v,{watch:!inn,done:!inn||K.picks[i]!=null,waiting:wait(K.picks),opts:K.opts.map(o=>({t:o.t,mine:o.by.includes(i)}))});
+      else if(K.ph==='reveal')v.res=K.res;
+      else Object.assign(v,{board:K.board(),won:p.score>0&&K.top().includes(i)});
+      net.show(net.players[i].id,v)})}
+  function check(){if(K.ph==='write'&&K.written()){K.options();return phase()}if(K.ph==='pick'&&K.picked()){K.score();return phase()}push()}
+  net.onAction((a,id)=>{const i=idx(id);if(i<0||K.p[i].out||a.uid!==uid)return;
+    if(a.cat!=null&&i===K.turn){if(K.choose(a.cat))phase();return}
+    if(a.lie!=null){const r=K.write(i,a.lie,!!a.end);if(r==='ok')check();else if(r!=='no')push(r,i);return}
+    if(a.pick!==undefined){if(K.pick(i,a.pick==null?-1:a.pick,!!a.end))check();return}
+    if(i===0&&K.ph==='reveal'&&a.next){K.next();return phase()}
+    if(i===0&&K.ph==='final'&&a.again)start()});
+  net.onDrop(id=>{const i=idx(id);if(i<0||K.p[i].out)return;K.p[i].out=true;
+    if(K.live().length<2){const t='لم يبقَ عدد كافٍ من اللاعبين.';clearTimeout(timer);net.all({end:t});net.leave();return kEnd(t)}
+    if(K.ph==='cat'){K.fixTurn();return phase()}if(K.ph==='reveal'||K.ph==='final')return push();check()});
+  net.onEnd(()=>clearTimeout(timer));QUIT=()=>clearTimeout(timer);start()}
+let QUIT=null;
+function kEnd(t){NET=null;H=null;view(`<h1>انتهت اللعبة</h1><p class="sub">${esc(t)}</p><button class="btn go" id="b">رجوع</button>`);$('#b').onclick=kMenu}
 let PAID=false;
 function kDraw(v){if(!NET)return;if(v.ph!=='final')PAID=false;
-  if(v.ph==='final'){if(!PAID&&window.PIF){PAID=true;PIF.win('',!!v.won)}G=null;const top=v.board.filter(p=>p.score===v.board[0].score);
-    view(`<h1>${top.length>1?'تعادل بين '+top.map(p=>esc(p.name)).join(' و'):'الفائز '+esc(top[0].name)}</h1>${kBoard(v.board)}
+  /* still the same screen: do not wipe what the player is typing or choosing */
+  const key=[v.uid,v.done?'d':'',v.ph==='reveal'||v.ph==='final'?'x':''].join();
+  if(key===SHOWN){if(v.ph==='write'&&!v.done){if(v.msg)writeMsg(v.msg)}else if(v.done){const w=$('#wt');if(w)w.textContent='ننتظر: '+v.waiting.join('، ')}if(v.ph!=='reveal'&&v.ph!=='final')return}
+  SHOWN=key;const send=a=>NET&&NET.toHost({...a,uid:v.uid});
+  H=v.ph==='final'?null:v.h;
+  if(v.ph==='final'){if(!PAID&&window.PIF){PAID=true;PIF.win('',!!v.won)}
+    view(`<h1>${winTitle(v.board)}</h1>${boardHtml(v.board)}
       ${v.host?'<button class="btn go" id="again">جولة جديدة باللاعبين أنفسهم</button>':'<p class="sub">ننتظر المضيف</p>'}<button class="btn ghost" id="out">خروج</button>`);
-    if(v.host)$('#again').onclick=()=>NET.toHost({again:1});$('#out').onclick=kQuit;return}
-  G={r:v.r,rounds:v.rounds,p:{length:v.n},q:v.q};
-  const wait=w=>`<p class="sub">ننتظر: ${w.map(esc).join('، ')}</p>`;
-  if(v.ph==='write'){
-    if(v.done)return view(qCard()+`<h1>تم ✓</h1>`+wait(v.waiting));
-    view(qCard()+`<p class="sub">اكتب جوابًا خاطئًا يصدّقونه.</p><input class="field" id="f" maxlength="40" autocomplete="off" placeholder="كذبتك"><p class="err" id="err">${esc(v.err)}</p><button class="btn go" id="ok">تم</button>`);
-    const f=$('#f');f.focus();$('#ok').onclick=()=>{const t=f.value.trim();if(!t)return $('#err').textContent='اكتب شيئًا.';$('#ok').disabled=true;NET.toHost({lie:t})};
-    f.onkeydown=e=>{if(e.key==='Enter')$('#ok').click()};return}
-  if(v.ph==='pick'){
-    if(v.done)return view(qCard()+`<h1>اخترت ✓</h1>`+wait(v.waiting));
-    let ch=null;
-    view(qCard()+`<p class="sub">ما الجواب الصحيح؟</p><div class="answers">${v.opts.map(o=>`<button class="ans" data-k="${o.k}">${esc(o.t)}</button>`).join('')}</div><button class="btn go" id="ok" disabled>اختيار</button>`);
-    app.querySelector('.answers').onclick=e=>{const b=e.target.closest('.ans');if(!b)return;app.querySelectorAll('.ans').forEach(x=>x.classList.toggle('on',x===b));ch=+b.dataset.k;$('#ok').disabled=false};
-    $('#ok').onclick=()=>{$('#ok').disabled=true;NET.toHost({pick:ch})};return}
-  if(v.ph==='reveal'){
-    view(qCard()+`<div class="answers">${v.lies.map(o=>`<div class="res"><span class="tag lie">كذبة ${esc(o.by)}</span><div class="a">${esc(o.t)}</div><div class="who">${o.pk.length?'انخدع بها: '+o.pk.map(esc).join('، '):'لم يصدّقها أحد'}</div></div>`).join('')}
-      <div class="res truth"><span class="tag">الجواب الصحيح</span><div class="a">${esc(v.truth)}</div><div class="who">${v.tpk.length?'عرفه: '+v.tpk.map(esc).join('، '):'لم يعرفه أحد'}</div></div></div>
-      ${kBoard(v.board)}${v.host?`<button class="btn go" id="n">${v.last?'النتيجة النهائية':'السؤال التالي'}</button>`:'<p class="sub">ننتظر المضيف ليكمل</p>'}`);
-    if(v.host)$('#n').onclick=()=>{$('#n').disabled=true;NET.toHost({next:1})}}}
-function kBoard(b){return `<div class="board">${b.map((p,i)=>`<div class="${i===0&&p.score>0?'first':''}"><span>${esc(p.name)}</span>${p.gain?`<em>+${p.gain}</em>`:''}<b>${p.score}</b></div>`).join('')}</div>`}
-function kQuit(){if(NET)NET.leave();NET=null;G=null;kMenu()}
+    if(v.host)$('#again').onclick=()=>send({again:1});$('#out').onclick=kQuit;return}
+  if(v.ph==='cat'){if(v.mine)return catView(v.who,v.cats,c=>send({cat:c}));return view(`<h1>${esc(v.who)}</h1><p class="sub">يختار الفئة الآن</p>`)}
+  if(v.ph==='reveal')return revealView(v.q,v.res,v.host?()=>send({next:1}):null);
+  if(v.done)return view(qCard(v.q)+(v.ph==='pick'&&v.watch?`<div class="answers">${v.opts.map(o=>`<div class="ans">${esc(o.t)}</div>`).join('')}</div>`:'')+`<h1>${v.watch?'جولة فاصلة':v.ph==='write'?'تم ✓':'اخترت ✓'}</h1><p class="sub" id="wt">ننتظر: ${names(v.waiting)}</p>`);
+  if(v.ph==='write'){writeView(v.q,'',v.left,t=>{if(!t.trim())return writeMsg('empty');$('#ok').disabled=true;send({lie:t})},t=>send({lie:t,end:1}));if(v.knew)writeMsg('true');return}
+  if(v.ph==='pick')pickView(v.q,'',v.opts,v.left,(k,end)=>send({pick:k,end:end?1:0}))}
+function kQuit(){if(QUIT)QUIT();if(NET)NET.leave();NET=null;kMenu()}
 if(!PIFOnline.fromLink(KOPTS))kMenu();
 </script>
 </body>
