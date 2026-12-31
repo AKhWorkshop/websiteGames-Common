@@ -12,13 +12,14 @@ function icon(name){let w=name==='help'?22:name==='arrow'?18:16;return '<svg ari
 // link: the other player over the network (link.js), or null against the computer
 let link=null,slip=null
 let phase='home',modal='',difficulty=1,muted=false,score=[0,0],serving=0,count=0,timer=0,now=0,winner=0,
-player={},cpu={},b={},keys={},trail=[],sparks=[],last=0,tx=.41,tz=.045,shot='',drag=null,aiError=0,aiTarget=0,aiDelay=0,practice=false,previewTime=0,selected="drive",lastShot=""
-const BACK=-.12, MID=.045, FRONT=.225, TOSS_TIME=1.65
+player={},cpu={},b={},keys={},trail=[],sparks=[],last=0,tx=.41,tz=.045,shot='',drag=null,aiError=0,aiTarget=0,aiDelay=0,aiDepth=.99,practice=false,previewTime=0,selected="drive",lastShot=""
+// FRONT is the usual forward stance; for a ball that drops near the net the paddle can go on to CLOSE, just before it
+const BACK=-.12, MID=.045, FRONT=.225, CLOSE=.43, TOSS_TIME=1.65
 // On a touch screen the finger holds the handle: the head stays above it, a little larger, and the handle hangs down.
 const TOUCH_SIZE=1.3,GRIP=2.15
 let touch=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches
 let serveAim=0,previewZ=MID,previewSide=1,lockedY=null,lastMouseY=null
-function depthLabel(z){return z<-.025?'بعيد':z>.117?'قريب':'وسط'}
+function depthLabel(z){return z>.3?'عند الشبكة':z<-.025?'بعيد':z>.117?'قريب':'وسط'}
 function positionFactor(z){return clamp((z-MID)/(z>MID?FRONT-MID:MID-BACK),-1,1)}
 function handLabel(p){return p.side===1?'ضربة أمامية':'ضربة خلفية'}
 const strokes={
@@ -28,7 +29,9 @@ const strokes={
  lob:    {label:'عالية',    color:'#e4aaff',speed:.64,depth:.775,spin:.13,bias:.008,desc:'قوس مرتفع يمنحك وقتًا للعودة'},
  smash:  {label:'ساحقة',  color:'#ff805e',speed:1.87,depth:.885,spin:.38,bias:.005,desc:'للكرات المرتفعة. أما المنخفضة فقد تصيب الشبكة'}
 }
-const reasons={NET:'في الشبكة',OUT:'خارج الطاولة',MISSED:'لم تُلحق الكرة','DOUBLE BOUNCE':'ارتدّت مرتين','SERVICE FAULT':'إرسال خاطئ',LOST:'تأخر الاتصال',SHORT:'لم تعبر الشبكة'}
+const reasons={NET:'في الشبكة',OUT:'خارج الطاولة',MISSED:'لم تُلحق الكرة','DOUBLE BOUNCE':'ارتدّت مرتين','SERVICE FAULT':'إرسال خاطئ',LOST:'تأخر الاتصال',SHORT:'لم تعبر الشبكة',TIME:'انتهى وقت الإرسال',AWAY:'توقف عن اللعب'}
+// how many times in a row the player used the same stroke: the computer reads a stroke that keeps coming
+let habit={kind:'',n:0}
 let delivery=0,netTime=0,reason='',strikeWindow=false
 const shotButtons=Array.from(document.querySelectorAll('[data-shot]'))
 const shotNames=Object.keys(strokes)
@@ -115,7 +118,7 @@ function reset(){
 }
 // two serves each, then one each from 10-10
 function nextServer(){const total=score[0]+score[1];return ((total>=20?total:Math.floor(total/2))+(link?link.shift:0))%2}
-function newMatch(){delivery=0;score=[0,0];serving=0;phase='home';reset()}
+function newMatch(){habit={kind:'',n:0};delivery=0;score=[0,0];serving=0;phase='home';reset()}
 function holdBall(){
  b.x=player.x-.18*player.side;b.y=.16;b.z=0
 }
@@ -139,9 +142,6 @@ function serve(){
   phase='rally';player.x=b.x;player.y=b.y;player.z=0
   tx=b.x;tz=MID;player.vx=0;player.vz=0
   strike(0,true);return
- }
- if(phase==='over'||phase==='home'){
-  newMatch();phase='ready';reset();return
  }
  if(phase!=='ready')return
  phase='toss';timer=0;strikeWindow=false
@@ -204,7 +204,9 @@ function launch(v,kind,ai,aim,stance=0,side=1,error=0,brush=0){
  const g=gravity(v)
  const open=opening||kind==='lob'
  const spinResponse=kind==='slice'?.31:open?.105:-.23
- const contact=.185+(v.y-.185)*(kind==='smash'?.37:.63)
+ // The computer judges a high ball better than a set stroke would, or it would send every lob out.
+ const judge=ai&&v.y>.185?[.68,.76,.84][difficulty]:kind==='smash'?.37:.63
+ const contact=.185+(v.y-.185)*judge
  v.vy=g*t*.5-(contact-FLOOR)/t+cfg.bias+cut*spinResponse
  v.vy+=clamp(incoming,0,2)*.026-error*(kind==='lob'?.14:.26)+brush*.055
  v.vx=(aim-v.x)/t-.39*v.side*t
@@ -249,6 +251,31 @@ function stepFlight(v,dt){
  fly(v,dt-before)
  return v.net
 }
+// Close to the net a full stroke has no room to rise: play it softer and higher, so that it clears the net and still lands.
+function overTheNet(v,aim){
+ const full=v.vz,rise=v.vy
+ for(const soft of [1,.85,.72,.6,.5,.42])for(let up=rise;up<2.4;up+=.06){
+  const t={...v,vz:full*soft,vy:up,bounces:0,serve:false,net:null};let time=0
+  while(time<2&&(t.y>FLOOR||t.vy>0)&&!t.net){stepFlight(t,1/120);time+=1/120}
+  if(t.net)continue
+  if(t.z>.95)break
+  if(t.z>.56){v.vz=full*soft;v.vy=up+.03;v.vx=(aim-v.x)/time-.39*v.side*time;return}
+ }
+}
+// Where the player's ball comes down for the second time, so the computer walks in for a short one too.
+function secondBounce(v){
+ const t={...v};let n=0
+ for(let k=0;k<500;k++){stepFlight(t,1/120);if(t.y<=FLOOR&&t.vy<0){if(t.net==='mesh'||Math.abs(t.x)>1||t.z>1)return 2;if(t.serve){if(t.z>.5)return 2;rebound(t,true)}else if(n++)return t.z;else rebound(t)}}
+ return 2
+}
+// The computer has seen this stroke before: lift or lower its own answer until it goes over the net and lands.
+function corrected(v){
+ for(let i=0;i<14;i++){
+  const t={...v,bounces:0,serve:false};let low=false
+  for(let k=0;k<400&&(t.y>FLOOR||t.vy>0);k++)if(stepFlight(t,1/120)==='mesh'||t.net){low=true;break}
+  if(low)v.vy+=.05;else if(t.z<.03)v.vy-=.05;else if(t.z>.44)v.vy+=.05;else return
+ }
+}
 function strike(who,isServe=false){
  let ai=who===1,p=ai?cpu:player
  let kind=ai?(['drive','topspin','slice','lob','smash'][Math.random()<.55?0:1+Math.floor(Math.random()*(difficulty+2))]):style()
@@ -276,12 +303,20 @@ function strike(who,isServe=false){
   const edge=clamp((Math.abs(offset)-.23)/.58,0,1)
   launch(b,kind,ai,aim,ai?0:positionFactor(p.z),ai?1:p.side,
    edge*edge*(ai?.68:1),ai?0:clamp(p.vz||0,-1,1))
+  if(!ai&&p.z>.25&&(kind!=='smash'||b.y>.17)){const off=edge*edge;b.vy+=off*(kind==='lob'?.14:.26);overTheNet(b,aim);b.vy-=off*.26}
+  if(ai&&habit.n>2&&Math.random()<[.15,.4,.7][difficulty])corrected(b)
  }
  if(!ai){
+  const second=link?2:secondBounce(b);aiDepth=second<1.02?clamp(second-.07,.6,.99):.99
   aiDelay=[.26,.19,.12][difficulty]+Math.random()*.07
   // Estimate the return once per shot. Fast shots and spin are harder to read.
-  let pressure=(smash?.14:top?.065:slice?.06:lob?-.02:0)+Math.abs(b.ax)*.038+Math.min(.12,count*.009)
+  let pressure=(smash?.14:top?.065:slice?.06:lob?-.02:0)+Math.abs(b.ax)*.038+Math.min(.5,count*.009)
   let spread=isServe?.08:[.242,.193,.136][difficulty]+pressure
+  if(!isServe){
+   habit=habit.kind===kind?{kind,n:habit.n+1}:{kind,n:1}
+   // from the third time in a row the same stroke is easier to reach
+   spread*=Math.max([.9,.8,.7][difficulty],1-[.03,.08,.12][difficulty]*Math.max(0,habit.n-2))
+  }
   aiError=(Math.random()*2-1)*spread
   aiTarget=aim+aiError
   if(!isServe){
@@ -316,7 +351,7 @@ function bounce(){
    if(link){link.let();return}
    phase='let';timer=0;trail=[];ui();return
   }
-  rebound(b)
+  b.land=b.z;rebound(b)
  }
 
 }
@@ -357,9 +392,12 @@ function update(dt){
   return
  }
  tx=clamp(tx+horizontal*dt*3.45,-1.24,1.24)
- tz=clamp(tz+vertical*dt*.94,BACK,FRONT)
+ tz=clamp(tz+vertical*dt*.94,BACK,CLOSE)
  let dx=clamp((tx-player.x)*24,-6.4,6.4)
- player.vx+=(dx-player.vx)*dt*15;player.x+=dx*dt;player.vz=(tz-player.z)*18;player.z+=player.vz*dt
+ player.vx+=(dx-player.vx)*dt*15;player.x+=dx*dt
+ // once a deep ball has come down behind the paddle, step back to it
+ const goZ=phase==='rally'&&b.last===1&&b.bounces?Math.min(tz,Math.max(FRONT,b.land+.03)):tz
+ player.vz=(goZ-player.z)*18;player.z+=player.vz*dt
  if(player.x<-.1)player.side=-1
  if(player.x>.1)player.side=1
  player.angle+=((player.side===1?-.68:1.04)*(touch?.3:1)+clamp(player.vx*.09,-.29,.29)-player.angle)*dt*14
@@ -386,7 +424,7 @@ function update(dt){
  // the answer to my ball needs the time of the trip there and back: slow it a little instead of stopping it at his paddle
  if(mine){const T=1/Math.max(.4,Math.abs(b.vz));dt*=b.bounces&&!b.serve&&b.z>cpu.z-.04?.35:T/(T+link.lag())}
  const short=b.kind==='slice'||b.delivery===2||b.net==='tape'
- const cpuDepth=b.last!==0?.99:b.net==='tape'?.62:b.delivery===2?.69:short?.835:.99
+ const cpuDepth=b.last!==0?.99:b.net==='tape'?.62:Math.min(aiDepth,b.delivery===2?.69:short?.835:.99)
  if(!link){
  cpu.z+=clamp(cpuDepth-cpu.z,-dt*.52,dt*.52)
  aiDelay-=dt
@@ -404,16 +442,17 @@ function update(dt){
  if(b.net==='mesh'||mine)return
  let ai=b.last===0,p=ai?cpu:player
  // Deep incoming shots must bounce before the paddle can intercept them.
- const contactZ=Math.min(p.z,b.kind==='smash'?.065:b.kind==='topspin'?.15:FRONT)
+ const near=!ai&&p.z>FRONT&&(short||b.land>FRONT+.045)
+ const contactZ=near?p.z:Math.min(p.z,b.kind==='smash'?.065:b.kind==='topspin'?.15:FRONT)
  let dist=ai?p.z-b.z:b.z-contactZ
  let reach=ai?.238:p.side<0?.303:.265
  if(b.bounces===1&&dist<.23)p.y+=(Math.max(.105,b.y)-p.y)*dt*14
  else p.y+=((ai?.22:.187)-p.y)*dt*8
- const extension=ai?(short?.065:.016):short&&p.z>.13?.145:.052
+ const extension=ai?(short||aiDepth<.99?.065:.016):short&&p.z>.13?.145:near?.1:.052
  const readyHeight=b.y>.145||b.vy<=0||dist<-.042||b.afterBounce>.14
  if(b.bounces===1&&dist<extension&&dist>-.13&&Math.abs(b.x-p.x)<reach&&b.y>.028&&readyHeight){
   strike(1-b.last)
- }else if(dist<-.15||b.z<-.24||b.z>1.22){
+ }else if(b.z<-.24||b.z>1.22){   // past the end: never while it can still land on the table or be reached
   point(b.bounces?b.last:1-b.last,b.bounces?'MISSED':'OUT')
  }
 }
@@ -472,8 +511,8 @@ function move(x,y){
  if(lockedY===null||Math.abs(lockedY-y)>H*.05){
   lockedY=null
   const lift=touch?scale*(.141*TOUCH_SIZE*GRIP-.187):-H*.085
-  let pos=clamp((near-y+lift)/(near-far),-.32,.43)
-  tz=clamp(pos/(1.94-.94*pos),BACK,FRONT)
+  let pos=clamp((near-y+lift)/(near-far),-.32,.6)
+  tz=clamp(pos/(1.94-.94*pos),BACK,CLOSE)
  }
  tx=clamp((x-X)/(half*factor(tz)),-1.24,1.24)
 }
@@ -541,7 +580,7 @@ document.onkeydown=e=>{
  if(k==='KeyF')$('full').click()
  if(k==='KeyH'&&!practice){openMenu('pause');acts.help()}
  if(k==='Space'&&!practice&&(phase==='home'||phase==='ready'||phase==='over'||(phase==='toss'&&!serving))){
-  serve();return
+  serve();return   // a finished match starts again from its menu only
  }
  const choice={KeyW:'topspin',KeyS:'slice',KeyL:'lob',Space:'smash',Digit1:'drive',Digit2:'topspin',Digit3:'slice',Digit4:'lob',Digit5:'smash'}[k]
  if(choice&&(practice||phase==='toss'||phase==='rally'||k==='Space'))swing(choice)

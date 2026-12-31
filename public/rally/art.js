@@ -175,11 +175,11 @@ function paint(now){
    lob:[.27,.025,.05,-.54],smash:[-.09,.19,.13,1.03],
    topspin:[.16,.09,.14,.95],slice:[-.11,.11,.028,-.35],left:[.015,.07,.23,.65],right:[.015,.07,-.23,-.65]
   })[p.style]||[.035,.066,.1,.5]
-  let h=Math.max(.07,p.y+(idle?bob:0)+st*lift),z=p.z+sign*st*reach
+  let h=Math.max(.07,p.y+(idle?bob:0)+st*lift),z=ai?p.z-st*reach:Math.min(p.z+st*reach,Math.max(p.z,.46))
   const slicing=p.style==='slice'
   const side=p.swing>0?p.strokeSide||p.side:p.side
   const backhand=!ai&&side<0
-  if(backhand){h+=.035*st;z+=.045*st}
+  if(backhand){h+=.035*st;z=Math.min(z+.045*st,.47)}
   let [x,y,f]=project(p.x-side*across*st*(backhand?.48:1.46),z,h),r=scale*f*(ai?.128:.141)
   if(!ai)r*=(1-.13*positionFactor(p.z))*(touch&&!practice?TOUCH_SIZE:1)
   if(!ai)disk(x+8,Math.min(near-5,project(p.x,z,0)[1]-4),r*.88,r*.19,'#10277765')
