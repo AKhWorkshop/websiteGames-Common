@@ -28,7 +28,8 @@
 //    POST   /auth/password         {old, pass}; old is not needed after signing in with a temporary password (auth)
 //  the account called "admin" signs in with the secret ADMIN_PASS (npx wrangler secret put ADMIN_PASS)
 //    GET    /site                  the site's look and its list of games (public)
-//    GET    /questions/habda       the admin's changes to Habda's questions: {x, ren}, see public/habda/bank.js (public)
+//    GET    /questions/habda       the admin's changes to Habda's questions: {x, ren, t, rt}, see public/habda/bank.js (public)
+//                                  BANK_PEER in wrangler.toml = the address of another site that shares these changes; ?own=1 = without asking it
 //    PUT    /questions/habda       {op: put | del | back | cat, ...} one change → {x, ren, id?}   (admin)
 //    GET    /profile               {user, nick, av, fr, bg, xp, lvl, into, need, today, own, gifts}                   (auth)
 //    PUT    /profile               {nick, av}: the shown name and the avatar; the username never changes  (auth)
@@ -240,7 +241,7 @@ async function accountRoutes(req, env, url, route, sub, headers) {
     return json({ ...(await newDevice(accountStub(env, rec.a), rec.a)), user: u, admin: false, ...(rec.tmp ? { temp: true } : {}) }, headers);
   }
   if (route === "site" && M === "GET") return json(await codesStub(env).site(), headers);
-  if (route === "questions" && sub === "habda" && M === "GET") return json(await codesStub(env).bank(), headers);
+  if (route === "questions" && sub === "habda" && M === "GET") return json(await codesStub(env).bank(url.searchParams.has("own")), headers);
   const me = await auth(req, env);
   const isAdmin = me.id === ADMIN_ID;
   if (route === "auth" && sub === "password" && M === "POST") {
@@ -408,6 +409,17 @@ const SITE_DEFAULT = { title: "{{TITLE}}", title_en: "{{TITLE_EN}}", accent: "#C
     {"id": "sudoku", "name": "سودوكو مرسام", "name_en": "Mirsam Sudoku", "desc": "علامات في الزوايا والوسط، وتلوين للخانات، وثلاثة مستويات. الصعب يحتاج إلى تفكير حقيقي.", "desc_en": "Corner and center notes, cell colors and three levels. Hard really makes you think.", "path": "sudoku/", "online": false, "img": ""},
     {"id": "hoops", "name": "رمية السلة", "name_en": "Hoops", "desc": "اسحب إلى الأعلى وارمِ. رميات ثنائية وثلاثية من مسافات متغيّرة، وثلاث متتالية تشعل حماسك.", "desc_en": "Swipe up and shoot. Twos and threes from changing spots; three in a row and you're on fire.", "path": "hoops/", "online": false, "img": ""}
   ] };
+const bankText = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// one question of Habda, cleaned: {c, q, a, alt, k}, or {error}
+function bankQ(b) {
+  const list = (l, n) => [...new Set((Array.isArray(l) ? l : []).map(s => bankText(String(s).replaceAll("|", " "), 40)).filter(Boolean))].slice(0, n);
+  const q = { c: bankText(b.c, 24), q: bankText(b.q, 200), a: bankText(b.a, 40), alt: list(b.alt, 12) };
+  if (!q.c || !q.q || !q.a) return { error: "question: category, text and answer" };
+  if (b.k === "num" || b.k === "year") { if (!/^\d{1,9}$/.test(q.a)) return { error: "question: the answer must be a number" }; q.a = String(+q.a); q.k = b.k; }
+  else if (typeof b.k === "string" && /^[a-z]{2,16}$/.test(b.k)) q.k = b.k;   // one of the ready lists in questions.js
+  else { const f = list(b.k, 20); if (f.length < 3) return { error: "question: at least 3 fakes" }; q.k = f.join("|"); }
+  return q;
+}
 export class Codes extends DurableObject {
   async userGet(u) { return (await this.ctx.storage.get("u:" + u)) || null; }
   async userSet(u, rec, onlyNew) { if (onlyNew && (await this.ctx.storage.get("u:" + u))) return false; await this.ctx.storage.put("u:" + u, rec); return true; }
@@ -435,28 +447,51 @@ export class Codes extends DurableObject {
       seen: Array.isArray(b.seen) ? b.seen.slice(0, 50).map(x => String(x).slice(0, 32)) : cur.seen || [] };   // games the page adds by itself that the admin has already had in his list
     await this.ctx.storage.put("site", s); return s;
   }
-  // Habda's questions: only what the admin changed, one change at a time, so two open pages never undo each other
-  async bank() { return (await this.ctx.storage.get("habda")) || { x: {}, ren: {} }; }
+  // Habda's questions: only what the admin changed, one change at a time, so two open pages never undo each other.
+  // t = when each question was last changed (also a deleted or restored one), rt = when the renamed categories were
+  async bankOwn() { return { x: {}, ren: {}, t: {}, rt: 0, ...(await this.ctx.storage.get("habda")) }; }
+  async bank(own) { if (!own) await this.bankPull(5000); return this.bankOwn(); }
+  // Two sites can share the changes: each asks the other for its own and keeps the newer of every question. A silent site is asked again after a minute
+  bankPull(age) {
+    const peer = this.env.BANK_PEER, now = Date.now(); if (!peer) return;
+    if (this._pull) return this._pull;
+    if (now < (this._pullAt || 0) + (this._pullBad ? 60_000 : age)) return;
+    return this._pull = (async () => {
+      try {
+        const r = await fetch(peer + "/questions/habda?own=1", { signal: AbortSignal.timeout(1500) }); if (!r.ok) throw 0;
+        const h = await r.json(), mine = await this.bankOwn(), was = JSON.stringify(mine), has = Object.hasOwn, ht = h.t || {}, top = Date.now() + 60_000;
+        for (const id of new Set([...Object.keys(h.x || {}), ...Object.keys(ht)])) {
+          const at = Math.min(+ht[id] || 0, top), my = mine.t[id] || 0, in1 = has(h.x, id);
+          if (id.length > 200 || at < my || (at === my && (!in1 || (has(mine.x, id) && JSON.stringify(mine.x[id]) >= JSON.stringify(h.x[id]))))) continue;
+          const q = in1 && h.x[id] ? bankQ({ ...h.x[id], k: String(h.x[id].k).includes("|") ? h.x[id].k.split("|") : h.x[id].k }) : null; if (q && q.error) continue;
+          if (in1) mine.x[id] = q || 0; else delete mine.x[id];
+          if (at) mine.t[id] = at;
+        }
+        const rt = Math.min(+h.rt || 0, top), ren = Object.fromEntries(Object.entries(h.ren || {}).slice(0, 500).map(([a, b]) => [bankText(a, 24), bankText(b, 24)]).filter(([a, b]) => a && b));
+        if (rt > mine.rt) { mine.ren = ren; mine.rt = rt; } else if (rt === mine.rt) mine.ren = { ...ren, ...mine.ren };
+        const next = JSON.stringify(mine); if (next !== was && next.length <= 1e6) await this.ctx.storage.put("habda", mine);
+        this._pullBad = false;
+      } catch (e) { this._pullBad = true; }
+      this._pullAt = Date.now(); this._pull = null;
+    })();
+  }
   async setBank(b) {
-    const e = await this.bank(), t = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n), key = s => String(s ?? "").slice(0, 200);
-    const list = (l, n) => [...new Set((Array.isArray(l) ? l : []).map(s => t(String(s).replaceAll("|", " "), 40)).filter(Boolean))].slice(0, n);
+    await this.bankPull(0);
+    const e = await this.bankOwn(), now = Math.max(Date.now(), e.rt + 1, ...Object.values(e.t).map(x => x + 1)), t = bankText, key = s => String(s ?? "").slice(0, 200);
     const ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 500).map(key).filter(Boolean);
     let id;
     if (b.op === "put") {
-      const q = { c: t(b.c, 24), q: t(b.q, 200), a: t(b.a, 40), alt: list(b.alt, 12) };
-      if (!q.c || !q.q || !q.a) return { error: "question: category, text and answer" };
-      if (b.k === "num" || b.k === "year") { if (!/^\d{1,9}$/.test(q.a)) return { error: "question: the answer must be a number" }; q.a = String(+q.a); q.k = b.k; }
-      else if (typeof b.k === "string" && /^[a-z]{2,16}$/.test(b.k)) q.k = b.k;   // one of the ready lists in questions.js
-      else { const f = list(b.k, 20); if (f.length < 3) return { error: "question: at least 3 fakes" }; q.k = f.join("|"); }
-      id = key(b.id) || randId("n", 12); e.x[id] = q;
-    } else if (b.op === "del") { for (const i of ids) if (/^n[a-z0-9]{12}$/.test(i)) delete e.x[i]; else e.x[i] = 0; }
-    else if (b.op === "back") { for (const i of ids) delete e.x[i]; }   // as it is in questions.js
+      const q = bankQ(b); if (q.error) return q;
+      id = key(b.id) || randId("n", 12); e.x[id] = q; e.t[id] = now;
+    } else if (b.op === "del") { for (const i of ids) { if (/^n[a-z0-9]{12}$/.test(i)) delete e.x[i]; else e.x[i] = 0; e.t[i] = now; } }
+    else if (b.op === "back") { for (const i of ids) { delete e.x[i]; e.t[i] = now; } }   // as it is in questions.js
     else if (b.op === "cat") {
       const from = t(b.from, 24), to = t(b.to, 24); if (!from || !to) return { error: "category: a name" };
-      for (const i in e.x) if (e.x[i] && e.x[i].c === from) e.x[i].c = to;
+      for (const i in e.x) if (e.x[i] && e.x[i].c === from) { e.x[i].c = to; e.t[i] = now; }
       for (const c in e.ren) if (e.ren[c] === from) e.ren[c] = to;
       if (!Object.hasOwn(e.ren, from)) e.ren[from] = to;
       for (const c in e.ren) if (e.ren[c] === c) delete e.ren[c];
+      e.rt = now;
     } else return { error: "bad request" };
     if (JSON.stringify(e).length > 1e6) return { error: "too big" };
     await this.ctx.storage.put("habda", e); return id ? { ...e, id } : e;
