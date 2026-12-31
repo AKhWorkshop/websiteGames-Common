@@ -66,7 +66,7 @@ const GIFTS = { 6: "f2", 11: "f3", 16: "f4", 21: "f5", 22: "bs", 24: "s", 26: "f
 //   Kalima  : the daily puzzles only, each once a day. Words: any length and any number of tries.
 //             Crosswords: solved without showing letters. The ladder: by how close the steps are to the shortest way
 //   Sudoku  : today's puzzle of each level, once each
-//   Kalak   : a finished game, up to KALAK_DAY games a day
+//   Habda   : (kept under its first id, "kalak", so points and stats go on) a finished game, up to KALAK_DAY games a day
 const WORD_XP = { w: { easy: 30, hard: 50 }, p: { easy: 20, hard: 30 }, c: { easy: 40, hard: 40 } }, CROSS_XP = { 5: 10, 6: 20, 7: 25, 8: 40 };
 const ladXp = (n, par) => n <= par ? 40 : n < par * 1.5 ? 30 : 10;
 const SUDOKU_XP = { 40: 20, 32: 30, 26: 50 }, KALAK_XP = [20, 10], KALAK_DAY = 3;
@@ -395,7 +395,7 @@ const SITE_DEFAULT = { title: "{{TITLE}}", title_en: "{{TITLE_EN}}", accent: "#C
     {"id": "billiard", "name": "بلياردو", "name_en": "Billiards", "desc": "8 كرات أو 9 كرات بحركة واقعية. العب ضد الكمبيوتر، أو مع صديقك عبر الشبكة.", "desc_en": "8-ball or 9-ball with lifelike movement. Play the computer, or a friend online.", "path": "billiard/", "online": true, "img": ""},
     {"id": "baloot", "name": "بلوت المجلس", "name_en": "Majlis Baloot", "desc": "صن وحكم ومشاريع، وحساب كامل حتى 152. العب عبر الشبكة أو مع الكمبيوتر.", "desc_en": "Sun and Hokm, projects and all the scoring. You and your partner against the computer to 152.", "path": "baloot/", "online": true, "img": ""},
     {"id": "kalima", "name": "كُليَمة", "name_en": "Kulayma", "desc": "ألعاب كلمات عربية: خمّن الكلمة، وحُلّ المتقاطعة، واصعد السلّم بتغيير حرف واحد في كل خطوة.", "desc_en": "Arabic word games: guess by colors or numbers, or climb the ladder one letter at a time.", "path": "kalima/", "online": false, "img": ""},
-    {"id": "kalak", "name": "كذبة القعدة", "name_en": "Majlis Bluff", "desc": "سؤال للجميع، وكل لاعب يكتب جوابًا كاذبًا. اختر الصحيح، واكسب من كل من ينخدع بكذبتك.", "desc_en": "Everyone writes a fake answer. Find the real one and score for every player fooled by your lie.", "path": "kalak/", "online": true, "img": ""},
+    {"id": "kalak", "name": "هبدة", "name_en": "Habda", "desc": "سؤال للجميع، وكل لاعب يكتب جوابًا كاذبًا. اختر الصحيح، واكسب من كل من ينخدع بكذبتك.", "desc_en": "Everyone writes a fake answer. Find the real one and score for every player fooled by your lie.", "path": "habda/", "online": true, "img": ""},
     {"id": "mafia", "name": "مافيا الليل", "name_en": "Night Mafia", "desc": "أدوار سرية، وليل ونهار، ونقاش وتصويت. يوزّع الجوال الأدوار ويروي الأحداث. من 5 إلى 16 لاعبًا.", "desc_en": "Secret roles, night and day, debate and vote. The phone deals roles and narrates. 5 to 16 players.", "path": "mafia/", "online": true, "img": ""},
     {"id": "sudoku", "name": "سودوكو مرسام", "name_en": "Mirsam Sudoku", "desc": "علامات في الزوايا والوسط، وتلوين للخانات، وثلاثة مستويات. الصعب يحتاج إلى تفكير حقيقي.", "desc_en": "Corner and center notes, cell colors and three levels. Hard really makes you think.", "path": "sudoku/", "online": false, "img": ""},
     {"id": "hoops", "name": "رمية السلة", "name_en": "Hoops", "desc": "اسحب إلى الأعلى وارمِ. رميات ثنائية وثلاثية من مسافات متغيّرة، وثلاث متتالية تشعل حماسك.", "desc_en": "Swipe up and shoot. Twos and threes from changing spots; three in a row and you're on fire.", "path": "hoops/", "online": false, "img": ""}
