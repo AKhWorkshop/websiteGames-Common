@@ -17,14 +17,14 @@ function hokScore(cs,t){let s=0,n=0,j=false,nine=false;for(const c of cs){const 
 /* a hokum the bot dares to buy: from 1500 test rounds, a jack with only one or two trumps, or three trumps without the
    jack, lost a third of the time. So: the jack (or four trumps or more), and three trumps unless the hand is very strong */
 /* when the bot may buy hokum in suit t (the majlis rules), counting the table card for the taker:
-   1. the jack + another trump that is not the 9 + an ace with its 10 in another suit
+   1. the jack + two more trumps + an ace with its 10 in another suit (with one more trump only, 28 of 100 rounds were lost)
    2. the jack + the 9 + one more trump + an ace
    3. the 9 + بلوت (king and queen of trump) + two aces, or an ace with its 10
    4. the 9 + three more trumps
    5. the jack inside a run (سرا or longer) of the trump suit, or four jacks */
 function hokOk(h,t){const has=c=>h.includes(c),T=r=>t*8+r,J=has(T(4)),N=has(T(2)),trs=h.filter(c=>su(c)===t),
     aces=[0,1,2,3].filter(x=>x!==t&&has(x*8+7)),aceTen=aces.some(x=>has(x*8+3));
-  if(J&&trs.some(c=>c!==T(4)&&c!==T(2))&&aceTen)return true;
+  if(J&&trs.length>=3&&aceTen)return true;
   if(J&&N&&trs.length>=3&&aces.length)return true;
   if(N&&has(T(6))&&has(T(5))&&(aces.length>=2||aceTen))return true;
   if(N&&trs.length>=4)return true;
@@ -72,8 +72,10 @@ function sweepWithout(p,a){const h=R.hands[p],i=h.indexOf(a);h.splice(i,1);const
     if(ok&&R.mode==='hokum'&&h.some(c=>!isTr(c))&&out.some(isTr))ok=false}finally{h.splice(i,0,a)}return ok}
 const cost=c=>val(c)*10+str(c)+(isTr(c)?60:0);
 const minBy=(a,f)=>a.reduce((b,c)=>f(c)<f(b)?c:b),maxBy=(a,f)=>a.reduce((b,c)=>f(c)>f(b)?c:b);
-/* could an opponent of p still hold a trump? no if both showed they are out, or every trump is played, in p's hand or known with the partner */
-const trumpsOut=p=>R.mode==='hokum'&&[(p+1)%4,(p+3)%4].some(q=>!R.void[q].has(R.trump))&&[...Array(8).keys()].some(r=>{const o=R.trump*8+r;return!R.played.has(o)&&!R.hands[p].includes(o)&&!knownIn(mate(p),o)});
+/* could q still hold this trump? R.no[q] = the trumps his own play showed he does not have (see noteCard) */
+const mayTrump=(q,o)=>!R.void[q].has(R.trump)&&!(R.no&&R.no[q].includes(o));
+/* could an opponent of p still hold a trump? no if every trump is played, in p's hand, known with the partner, or ruled out for both of them */
+const trumpsOut=p=>R.mode==='hokum'&&[...Array(8).keys()].some(r=>{const o=R.trump*8+r;return!R.played.has(o)&&!R.hands[p].includes(o)&&!knownIn(mate(p),o)&&!R.trick.some(x=>x.c===o)&&[(p+1)%4,(p+3)%4].some(q=>mayTrump(q,o))});
 
 /* ---------- TACTICS: اللعب ---------- */
 const TACTICS=[
@@ -81,14 +83,20 @@ const TACTICS=[
    play(p,x){if(R.buyer%2===p%2||R.played.size||R.tw[0]+R.tw[1])return null;const h=R.hands[p],ok=c=>!isTr(c);
      const aces=x.L.filter(c=>ok(c)&&rk(c)===7);if(aces.length)return maxBy(aces,c=>h.filter(o=>su(o)===su(c)).length*2+(h.includes(su(c)*8+3)?1:0));
      for(const c of x.L.filter(c=>ok(c)&&rk(c)===3)){const rest=x.L.filter(o=>su(o)===su(c)&&o!==c);if(rest.length>=2)return minBy(rest,str)}return null}},
-  {id:'answer-signal',when:'lead',sure:1,name:'يرجع لخويه بالشكل اللي طلبه بإشارة الشايب',
-   play(p,x){if(R.want[p]==null)return null;const ws=R.want[p];delete R.want[p];const cs=x.L.filter(c=>su(c)===ws&&!isTr(c));return cs.length?minBy(cs,str):null}},
-  {id:'buyer-trump',when:'lead',sure:1,name:'فريقه المشتري بالحكم: يفتح بحكم دايمًا ما دام عند الخصم حكم. إذا خويه هو المشتري يلعب أقوى حكم عنده. إذا هو المشتري يلعب الولد على طول إذا عنده، وإلا الحكم المضمون، وإلا أصغر حكم',
+  {id:'buyer-trump',when:'lead',sure:1,hard:1,name:'فريقه المشتري بالحكم: يفتح بحكم دايمًا ما دام عند الخصم حكم. إذا خويه هو المشتري يلعب أقوى حكم عنده. إذا هو المشتري يلعب الولد على طول إذا عنده، وإلا الحكم المضمون، وإلا أصغر حكم',
    play(p,x){if(R.mode!=='hokum'||R.buyer%2!==p%2||!x.tr.length)return null;const opp=[(p+1)%4,(p+3)%4];
      if(!trumpsOut(p))return null;
      if(R.buyer!==p)return maxBy(x.tr,str);
      const J=R.trump*8+4;if(x.tr.includes(J))return J;
      const b=x.tr.filter(c=>isBoss(c,p));return b.length?maxBy(b,str):minBy(x.tr,str)}},
+  {id:'keep-running',when:'lead',sure:1,hard:1,name:'أخذ الأكلة بشكل وصارت ورقته الثانية فيه هي الأعلى (مثل: لعب الإكة ونزلت العشرة ومعه الشايب): يكمل فيه على طول. وبالحكم يوقف إذا الخصم يقدر يقطع',
+   play(p,x){const l=(R.log||[]).slice(-4);if(l.length<4||R.log.length%4)return null;const s=su(l[0].c),mine=l.find(y=>y.p===p);if(isTr(l[0].c)||su(mine.c)!==s)return null;
+     const b=x.L.filter(c=>su(c)===s&&isBoss(c,p));if(!b.length)return null;
+     if(trumpsOut(p)){const left=[...Array(8).keys()].filter(r=>!R.played.has(s*8+r)&&!R.hands[p].includes(s*8+r)).length;
+       if(left<2||[(p+1)%4,(p+3)%4].some(q=>R.void[q].has(s)&&!R.void[q].has(R.trump)))return null}
+     return maxBy(b,str)}},
+  {id:'answer-signal',when:'lead',sure:1,name:'يرجع لخويه بالشكل اللي طلبه بإشارة الشايب',
+   play(p,x){if(R.want[p]==null)return null;const ws=R.want[p];delete R.want[p];const cs=x.L.filter(c=>su(c)===ws&&!isTr(c));return cs.length?minBy(cs,str):null}},
   {id:'run-mate-project',when:'lead',sure:1,name:'يلعب لخويه في شكل مشروعه المكشوف إذا خويه عنده أعلى ورقة فيه',
    play(p,x){const ms=mateSuit(p);if(ms==null)return null;const cs=x.L.filter(c=>su(c)===ms);return cs.length?minBy(cs,str):null}},
   {id:'go-to-mate-top',when:'lead',sure:1,name:'خويه أعلن مشروع وقال أكبر ورقة فيه (بدون الشكل): يعرف الشكل من اللعب ويجيه فورًا إذا ورقته صارت الأعلى',
@@ -165,11 +173,20 @@ function guardTen(p,L){if(L.length<2||!has(p,'guard'))return L;const h=R.hands[p
 const sweeping=()=>Math.max(...R.tw)>2&&!Math.min(...R.tw);
 function botPlay(p){const L0=legal(p);if(L0.length===1)return L0[0];const L=hardRules(p,L0);if(L.length===1)return L[0];if(SIM)return heur(p,L).c;
   const v=lvl(p);if(v==='easy'&&Math.random()<.35)return L[Math.random()*L.length|0];
-  const h=heur(p,L);if(v!=='pro'||(h.sure&&!(has(p,'sweep')&&sweeping())))return h.c;return pimc(p,L,h.c)}
+  const h=heur(p,L);if(v!=='pro'||h.hard||(h.sure&&!(has(p,'sweep')&&sweeping())))return h.c;return pimc(p,L,h.c)}
+/* what a card says about the trumps p does not have:
+   - he had to cut (or to beat a trump) and did not: he has none (none higher)
+   - he could not win and threw a costly trump, like the 10 under the jack: he has no cheaper one */
+function noTrump(p,card,t,led){const no=(R.no||(R.no=[[],[],[],[]]))[p],w=winnerIdx(t),W=t[w],foe=W.p%2!==p%2,T=R.trump,out=f=>{for(let r=0;r<8;r++){const o=T*8+r;if(o!==card&&f(o)&&!no.includes(o))no.push(o)}};
+  if(!isTr(card)){if(led===T)return;if(su(card)===led)return;
+    if(foe)isTr(W.c)?out(o=>str(o)>str(W.c)):R.void[p].add(T);
+    else if(w===0&&t.length===2&&rk(t[0].c)!==7&&!R.ekka)R.void[p].add(T);return}
+  if(foe&&isTr(W.c)&&str(card)<str(W.c)){if(led===T)out(o=>str(o)>str(W.c));out(o=>val(o)<val(card)&&!(rk(card)===6&&rk(o)===5))}}
 /* the bookkeeping every played card does (also used inside simulations) */
 function noteCard(p,card){const t=R.trick;(R.who||(R.who={}))[card]=p;if(R.log)R.log.push({p,c:card,e:!!R.ekka});
   if(!t.length){if(R.led)R.led[p].push(su(card));return null}const led=su(t[0].c);
   if(su(card)!==led)R.void[p].add(led);
+  if(R.mode==='hokum')noTrump(p,card,t,led);
   if(su(card)!==led&&!isTr(card)&&rk(card)===7&&t[0].p===mate(p)&&t[winnerIdx(t)].p===mate(p)&&(R.mode==='sun'||R.buyer%2===p%2)){R.want[mate(p)]=su(card);return'إشارة إكة '+SU[su(card)]}
   if(R.buyer%2===p%2&&!isTr(card)&&(rk(card)===6||rk(card)===5)&&su(card)!==led&&t[winnerIdx(t)].p===mate(p)){R.want[mate(p)]=PAIR[su(card)];return'إشارة '+SU[PAIR[su(card)]]}
   return null}
@@ -179,7 +196,7 @@ function deal(R0,p){const qs=[0,1,2,3].filter(q=>q!==p),fixed={},pool=[];
   for(const q of qs){fixed[q]=R0.hands[q].filter(c=>R0.known[q].has(c));R0.hands[q].forEach(c=>{if(!fixed[q].includes(c))pool.push(c)})}
   for(let tries=0;tries<30;tries++){const hs={},cap={};qs.forEach(q=>{hs[q]=fixed[q].slice();cap[q]=R0.hands[q].length-fixed[q].length});
     if(R0.up&&has(p,'read')){const{c,p:q}=R0.up;if(hs[q]&&pool.includes(c)){hs[q].push(c);cap[q]--}}
-    const strict=tries<25,el=c=>qs.filter(q=>cap[q]>0&&!(strict&&R0.void[q].has(su(c))));
+    const strict=tries<25,el=c=>qs.filter(q=>cap[q]>0&&!(strict&&(R0.void[q].has(su(c))||R0.no&&R0.no[q].includes(c))));
     const order=shuffle(pool.filter(c=>!qs.some(q=>hs[q].includes(c)))).sort((a,b)=>el(a).length-el(b).length);let ok=true;
     for(const c of order){const e=el(c);if(!e.length){ok=false;break}const q=e[Math.random()*e.length|0];hs[q].push(c);cap[q]--}
     if(ok)return hs}
@@ -196,7 +213,7 @@ function likely(R0,p,hs){const log=R0.log||[],H=R0.hands.map((h,q)=>(q===p?h:hs[
   let w=1;const b=R0.buyer,sun=R0.mode==='sun',keep=R;
   if(b!==p&&!(sun?sunScore(H[b])>=(R0.up&&R0.up.p!==b?6.5:7.5):hokOk(H[b],R0.trump)))w*=.15;
   for(let q=0;q<4;q++)if(q!==p&&log.some(x=>x.p===q)){const has=projectsOf(H[q],sun).map(x=>x.n).sort().join(),said=R0.decl[q]?R0.proj[q].map(x=>x.n).sort().join():'';if(has!==said)w*=.15}
-  try{R={...R0,hands:H,trick:[],played:new Set,void:[new Set,new Set,new Set,new Set],want:{},who:{},led:[[],[],[],[]],log:null,tw:[0,0]};
+  try{R={...R0,hands:H,trick:[],played:new Set,void:[new Set,new Set,new Set,new Set],want:{},who:{},led:[[],[],[],[]],log:null,no:null,tw:[0,0]};
     for(const x of log){const q=x.p;R.ekka=x.e;
       if(q!==p){const L=legal(q);if(!L.includes(x.c))w*=.02;else if(L.length>1){const K=hardRules(q,L);if((K.length===1?K[0]:heur(q,K).c)!==x.c)w*=.5}}
       noteCard(q,x.c);H[q].splice(H[q].indexOf(x.c),1);R.trick.push({p:q,c:x.c});
@@ -223,5 +240,5 @@ function heur(p,L){const t=R.trick;let x;
   if(!t.length)x={L,tr:L.filter(isTr),nt:L.filter(c=>!isTr(c))};
   else{const led=su(t[0].c),w=winnerIdx(t),top=power(t[w].c,led);x={L,t,led,w,top,win:L.filter(c=>power(c,led)>top)}}
   const when=t.length?'follow':'lead';
-  for(const tc of TACTICS){if(tc.when!==when||(tc.pro&&!has(p,tc.pro)))continue;const c=tc.play(p,x);if(c!=null&&L.includes(c))return{c,sure:!!tc.sure,id:tc.id}}
+  for(const tc of TACTICS){if(tc.when!==when||(tc.pro&&!has(p,tc.pro)))continue;const c=tc.play(p,x);if(c!=null&&L.includes(c))return{c,sure:!!tc.sure,hard:!!tc.hard,id:tc.id}}
   return{c:minBy(L,cost)}}
