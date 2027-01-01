@@ -26,6 +26,7 @@ h1{margin:0;font-size:clamp(26px,7vw,34px);font-weight:800;line-height:1.25;text
 .sub{margin:0;text-align:center;color:var(--muted);font-size:15px;line-height:1.6}
 .q{background:var(--sun);color:#1b1505;border-radius:22px;padding:22px 20px;font-size:22px;font-weight:800;line-height:1.45;text-align:center;text-wrap:balance;box-shadow:0 14px 34px -14px var(--sun)}
 .q small{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;opacity:.65;margin-bottom:6px}
+.q .hint{display:table;margin:12px auto 0;padding:4px 14px;border-radius:999px;background:rgb(0 0 0/.13);font-size:15px;font-weight:700}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;font-size:17px;font-weight:700;width:100%;transition:transform .1s}
 .btn:active{transform:scale(.97)}
 .btn.go{background:var(--sun);border-color:var(--sun);color:#1b1505}
@@ -95,8 +96,8 @@ function load(){const get=k=>{try{return JSON.parse(localStorage.getItem(k))||{}
 let H=null;
 function view(html){clearInterval(TICK);app.innerHTML=`<div class="top"><span>${H?H.tie?'<b>جولة فاصلة</b>':'السؤال <b>'+(H.r+1)+'</b> من '+H.rounds:'هبدة'}</span><span class="sp">${H?'اللاعبون: '+H.n:''}</span></div><div class="fade" style="display:flex;flex-direction:column;gap:16px">${html}</div>`}
 const headOf=K=>({r:K.r,rounds:K.rounds,tie:K.tie,n:K.live().length});
-const qPart=q=>({c:q.c,q:q.q,flag:q.flag?flagSvg(q.flag):'',num:isNum(q)});
-const qCard=q=>`<div class="q"><small>${esc(q.c)}</small>${q.flag?`<div class="flag">${q.flag}</div>`:''}${esc(q.q)}</div>`;
+const qPart=q=>({c:q.c,q:q.q,flag:q.flag?flagSvg(q.flag):'',num:isNum(q),hint:shape(q)});
+const qCard=(q,hint)=>`<div class="q"><small>${esc(q.c)}</small>${q.flag?`<div class="flag">${q.flag}</div>`:''}${esc(q.q)}${hint&&q.hint?`<span class="hint">الإجابة: ${esc(q.hint)}</span>`:''}</div>`;
 const names=a=>a.map(esc).join('، ');
 /* a clock that empties; done() when it reaches zero */
 let TICK=0;const clockHtml=ms=>ms?'<div class="clock" id="clk"><i></i><b></b></div>':'';
@@ -106,7 +107,7 @@ const MSG={empty:'اكتب إجابة.',num:'اكتب رقمًا.',true:'إجا�
 /* the screens both ways of playing share */
 function catView(who,cats,on){view(`<p class="sub">${esc(who)}، الدور لك</p><h1>اختر الفئة</h1><div class="cats">${cats.map(c=>`<button class="btn" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`);
   $('.cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){app.querySelectorAll('.cats .btn').forEach(x=>x.disabled=true);on(b.dataset.c)}}}
-function writeView(q,who,ms,on,end){view(qCard(q)+clockHtml(ms)+`<p class="sub">${who?esc(who)+'، اكتب':'اكتب'} إجابتك.</p><input class="field" id="f" maxlength="40" autocomplete="off" ${q.num?'inputmode="numeric"':''} placeholder="إجابتك"><p class="err" id="err" role="status"></p><button class="btn go" id="ok">تم</button>`);
+function writeView(q,who,ms,on,end){view(qCard(q,true)+clockHtml(ms)+`<p class="sub">${who?esc(who)+'، اكتب':'اكتب'} إجابتك.</p><input class="field" id="f" maxlength="40" autocomplete="off" ${q.num?'inputmode="numeric"':''} placeholder="إجابتك"><p class="err" id="err" role="status"></p><button class="btn go" id="ok">تم</button>`);
   const f=$('#f');f.focus();$('#ok').onclick=()=>on(f.value);f.onkeydown=e=>{if(e.key==='Enter')$('#ok').click()};clock(ms,()=>end(f.value))}
 function writeMsg(r){const e=$('#err'),f=$('#f');if(!e)return;e.textContent=MSG[r]||'';e.classList.toggle('good',r==='true');if(r==='true')f.value='';$('#ok').disabled=false;f.focus()}
 function pickView(q,who,opts,ms,on){let ch=null;
@@ -147,7 +148,7 @@ function setOnly(done){['#names','#add','#go','#err','#mb'].forEach(q=>$(q).hidd
 /* ---------- one phone, passed around ---------- */
 function play(list){const K=newGame(list,S);
   const pass=(name,then)=>{view(`<p class="sub">مرّر الجوال إلى</p><h1>${esc(name)}</h1><button class="btn go" id="me">أنا ${esc(name)}</button>`);$('#me').onclick=then};
-  const ask=()=>{H=headOf(K);view((K.tie?`<p class="sub">يلعبها: ${names(K.active().map(i=>K.p[i].name))}</p>`:'')+qCard(qPart(K.q))+`<p class="sub">اقرؤوا السؤال جميعًا، ثم يكتب كل لاعب إجابته سرًّا.</p><button class="btn go" id="n">ابدأ الكتابة</button>`);$('#n').onclick=()=>write(0)};
+  const ask=()=>{H=headOf(K);view((K.tie?`<p class="sub">يلعبها: ${names(K.active().map(i=>K.p[i].name))}</p>`:'')+qCard(qPart(K.q),true)+`<p class="sub">اقرؤوا السؤال جميعًا، ثم يكتب كل لاعب إجابته سرًّا.</p><button class="btn go" id="n">ابدأ الكتابة</button>`);$('#n').onclick=()=>write(0)};
   const round=()=>{H=headOf(K);if(K.ph==='write')return ask();catView(K.p[K.turn].name,K.cats,c=>{K.choose(c);ask()})};
   const write=n=>{const i=K.active()[n];if(i==null){K.options();return pick(0)}
     pass(K.p[i].name,()=>writeView(qPart(K.q),K.p[i].name,S.wt*1000,t=>{const r=K.write(i,t);r==='ok'?write(n+1):writeMsg(r)},t=>{K.write(i,t,true);write(n+1)}))};
@@ -164,7 +165,7 @@ const KOPTS={game:'kalak',title:'هبدة',min:2,max:10,accent:'var(--sun)',onAc
   ready:n=>`اللاعبون: ${n} · الأسئلة: ${S.rounds}`,start:kStart,back:()=>kMenu()};
 function kMenu(){H=null;view('');PIFOnline.menu({title:'هبدة',sub:'اكتب إجابة تقنع بها الباقين، واكشف الإجابة الصحيحة.',net:KOPTS,
   local:'العب على جوال واحد',localSub:'جوال واحد يتنقل بين اللاعبين',
-  how:['في كل جولة يختار لاعب الفئة، والدور ينتقل بين اللاعبين.','يظهر السؤال ويكتب كل لاعب إجابته. ومن يكتب الإجابة الصحيحة تخبره اللعبة، فيكتب إجابة أخرى من عنده.','تظهر الإجابات كلها ومعها الإجابة الصحيحة. وإذا تكررت إجابة أضافت اللعبة إجابة من عندها.','اختيار الإجابة الصحيحة: نقطتان لك. وكل من يختار إجابتك: نقطة لك.','يفوز صاحب أكثر النقاط بعد آخر سؤال، وعند التعادل جولة فاصلة بين المتعادلين.'],onLocal:setup,onSettings:done=>{setup();setOnly(done)}})}
+  how:['في كل جولة يختار لاعب الفئة، والدور ينتقل بين اللاعبين.','يظهر السؤال وتحته شكل الإجابة: رقم أو كلمة أو أكثر. ويكتب كل لاعب إجابته، ومن يكتب الإجابة الصحيحة تخبره اللعبة، فيكتب إجابة أخرى من عنده.','تظهر الإجابات كلها ومعها الإجابة الصحيحة. وإذا تكررت إجابة أضافت اللعبة إجابة من عندها.','اختيار الإجابة الصحيحة: نقطتان لك. وكل من يختار إجابتك: نقطة لك.','يفوز صاحب أكثر النقاط بعد آخر سؤال، وعند التعادل جولة فاصلة بين المتعادلين.'],onLocal:setup,onSettings:done=>{setup();setOnly(done)}})}
 const CAT_MS=20000,LATE=1500;   // time to choose a category; how long the host waits for answers sent as the time ran out
 let NET=null,SHOWN='';
 function kStart(net){NET=net;SHOWN='';

@@ -15,6 +15,10 @@ learn();
 const same=(a,b)=>{a=norm(a);b=norm(b);if(a===b)return true;if(KNOWN.has(a)&&KNOWN.has(b))return false;
   const x=a.split(' '),y=b.split(' ');return x.length===y.length&&x.every((w,i)=>nearWord(w,y[i]))};
 const isNum=q=>q.k==='num'||q.k==='year';
+/* what the answer looks like, told to the players: a number, or how many words and in which language */
+const wordsIn=t=>String(t).trim().split(/\s+/).length,latin=t=>/[a-z]/i.test(t)&&!/[\u0621-\u064A]/.test(t);
+function shape(q){if(q.k==='year')return'سنة بالأرقام';if(q.k==='num')return'رقم';const n=wordsIn(q.a);
+  return(n===1?'كلمة واحدة':n===2?'كلمتان':n<11?n+' كلمات':n+' كلمة')+(latin(q.a)?' بالإنجليزية':' بالعربية')}
 const WORDS={};['صفر','واحد|واحده','اثنان|اثنين|اثنتان|ثنتين','ثلاثه|ثلاث','اربعه|اربع','خمسه|خمس','سته|ست','سبعه|سبع','ثمانيه|ثمان|ثماني','تسعه|تسع','عشره|عشر'].forEach((w,i)=>w.split('|').forEach(x=>WORDS[x]=i));
 function number(t){const s=digits(t).replace(/(\d)[,،٬\s](?=\d{3})/g,'$1'),m=s.match(/\d+/);if(m)return String(+m[0]);
   for(const w of norm(s).split(' '))if(w in WORDS)return String(WORDS[w]);return null}
@@ -33,7 +37,8 @@ function fakes(q,used,n){const out=[],bad=t=>isTrue(q,t)||[...used,...out].some(
     if(q.k==='year')for(let d=1;d<=30;d++){(d<=14?near:far).push(a-d);if(a+d<=now)(d<=14?near:far).push(a+d)}
     else{const step=a>=1000?100:a>=300?10:a>=100?5:1;for(let d=1;d<=16;d++){for(const x of[a-d*step,a+d*step])if(x>0)(d<=6?near:far).push(x)}}
     take(near.map(String));take(far.map(String));return out}
-  const kind=q.k;take((POOL[kind]||kind).split('|'));
+  const kind=q.k,list=(POOL[kind]||kind).split('|');
+  take(list.filter(t=>wordsIn(t)===wordsIn(q.a)&&latin(t)===latin(q.a)));take(list);   // first those of the shape the players were told
   if(out.length<n)take(Q.filter(x=>x.c===q.c&&!isNum(x)&&!POOL[x.k]).map(x=>x.a));
   if(out.length<n)take(Q.filter(x=>!isNum(x)&&x.c===q.c).map(x=>x.a));
   if(out.length<n)take(Q.filter(x=>!isNum(x)).map(x=>x.a));return out}   // a small category of the admin's own
